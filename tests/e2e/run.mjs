@@ -1,0 +1,298 @@
+// End-to-end tests on an emulated Pixel 7 (Chrome): onboarding and the locked plan, a timed
+// session, a missed day and two sessions in a day, the Settings preview, a plan revision with
+// approval, licensing steps and rules, the AI key, backup and restore, reloads, dark mode.
+// The clock is fixed (Dec 1, 2026, a Tuesday) so dates are stable. Gemini is faked.
+// Run: npm run e2e   (builds first). Needs Playwright's Chromium.
+import { createRequire } from 'node:module'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { serve } from './serve.mjs'
+const { chromium, devices } = createRequire(import.meta.url)('playwright')
+
+const BASE = 'http://localhost:4321/Realtor-Assistant/'
+const SHOTS = 'tests/e2e/shots'
+mkdirSync(SHOTS, { recursive: true })
+const results = []
+const only = process.argv[2]
+async function test(name, fn) {
+  if (only && !name.includes(only)) return
+  const t0 = Date.now()
+  try { await fn(); results.push(['PASS', name, Date.now() - t0]) } catch (e) { if (process.env.STACK) console.log(e.stack); results.push(['FAIL', name, e.message.split('\n')[0]]) }
+}
+const expect = (ok, msg) => { if (!ok) throw new Error(msg) }
+
+const srv = await serve()
+const browser = await chromium.launch()
+const PIXEL = devices['Pixel 7']
+const DAY1 = new Date('2026-12-01T08:00:00')
+
+async function page(opts = {}) {
+  const ctx = await browser.newContext({ ...PIXEL, serviceWorkers: 'block', acceptDownloads: true, ...opts })
+  const p = await ctx.newPage()
+  p.errors = []
+  p.on('pageerror', (e) => p.errors.push(e.message))
+  p.on('console', (m) => { if (m.type() === 'error') p.errors.push(m.text()) })
+  await p.clock.setFixedTime(opts.time ?? DAY1)
+  // Gemini's model list (the key check). Nothing else goes to the network.
+  await ctx.route('https://generativelanguage.googleapis.com/**', (r) => r.request().headers()['x-goog-api-key'] === 'AIzaGOOD-test-key-0000'
+    ? r.fulfill({ json: { models: [{ name: 'models/gemini-3.5-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-flash-latest', supportedGenerationMethods: ['generateContent'] }] } })
+    : r.fulfill({ status: 400, json: { error: { message: 'API key not valid. Please pass a valid API key.' } } }))
+  return p
+}
+const text = (p) => p.evaluate(() => document.body.innerText)
+const shot = (p, name) => p.screenshot({ path: `${SHOTS}/${name}.png` })
+const noErrors = (p) => expect(!p.errors.length, 'console errors: ' + p.errors.join(' | '))
+
+/** Onboarding with the defaults (3.5 h weekdays, 2 h weekends). */
+async function onboard(p, { enrolled = false, hours } = {}) {
+  await p.goto(BASE)
+  await p.getByRole('button', { name: 'Lock my plan' }).waitFor()
+  if (enrolled) {
+    await p.getByRole('button', { name: 'Enrolled', exact: true }).click()
+    await p.getByLabel('Enrollment date').fill('2026-11-25')
+    for (let i = 0; i < (hours ?? 0); i++) await p.getByRole('button', { name: 'More Principles hours done' }).click()
+  }
+  await p.getByRole('button', { name: 'Lock my plan' }).click()
+  await p.getByRole('button', { name: 'Start today’s session' }).waitFor()
+}
+
+// ---------- Onboarding and Home ----------
+
+await test('onboarding previews the dates and locks plan version 1', async () => {
+  const p = await page()
+  await p.goto(BASE)
+  await p.getByRole('button', { name: 'Lock my plan' }).waitFor()
+  const t = await text(p)
+  expect(/State exam, \d+ days from today/.test(t), 'no exam preview')
+  expect(t.includes('Coursework done') && t.includes('Application sent') && t.includes('Licensed'), 'milestones missing')
+  await shot(p, '01-onboarding')
+  // More weekday hours bring the "ready" date in.
+  const ready = async () => (await p.locator('.compare b').nth(2).innerText())
+  const before = await ready()
+  for (let i = 0; i < 4; i++) await p.getByRole('button', { name: 'More weekday hours' }).click()
+  expect((await ready()) !== before, 'preview did not move with the hours')
+  for (let i = 0; i < 4; i++) await p.getByRole('button', { name: 'Less weekday hours' }).click()
+  await p.getByRole('button', { name: 'Lock my plan' }).click()
+  await p.getByRole('button', { name: 'Start today’s session' }).waitFor()
+  const h = await text(p)
+  expect(h.includes('0/135 h (0%)'), 'coursework not 0/135: ' + h)
+  expect(h.includes('0/3.5 h'), 'today target not 3.5 h')
+  expect(h.includes('On track'), 'not on track')
+  expect(h.includes('Next step') && h.includes('Enroll in the 3 courses'), 'next step should be enrollment')
+  expect(/state exam · projected/i.test(h) && h.includes('As planned'), 'exam card missing')
+  expect(/set by the course-final waiting rules: you have about \d+ days of slack/.test(h), 'should explain what sets the date')
+  expect(h.includes('Principles'), 'today’s block missing')
+  await shot(p, '02-home')
+  await p.reload()
+  await p.getByRole('button', { name: 'Start today’s session' }).waitFor()
+  expect((await text(p)).includes('Day 1'), 'state lost on reload')
+  noErrors(p)
+})
+
+await test('hours already done count toward the coursework', async () => {
+  const p = await page()
+  await onboard(p, { enrolled: true, hours: 20 }) // 10 h
+  const h = await text(p)
+  expect(h.includes('10/135 h (7%)'), 'expected 10/135 h: ' + h.match(/\d+\/135 h[^\n]*/)?.[0])
+  expect(h.includes('On track'), 'hours before the plan should not show as ahead')
+  noErrors(p)
+})
+
+// ---------- Session ----------
+
+await test('timed session: survives a reload, logs, moves today’s numbers', async () => {
+  const p = await page()
+  await p.clock.install({ time: DAY1 })
+  await onboard(p)
+  await p.getByRole('button', { name: 'Start today’s session' }).click()
+  await p.getByRole('button', { name: 'Start the timer' }).click()
+  await p.clock.fastForward('01:30:00')
+  await p.reload() // the timer keeps running with the app closed
+  await p.getByRole('timer').waitFor()
+  expect((await p.getByRole('timer').innerText()).startsWith('1:30'), 'timer lost: ' + (await p.getByRole('timer').innerText()))
+  await shot(p, '03-session')
+  await p.getByRole('button', { name: 'Finish and log' }).click()
+  await p.getByRole('button', { name: 'Log it' }).click()
+  await p.getByText('Logged 1 h 30 min · Principles').waitFor()
+  await shot(p, '04-logged')
+  await p.getByRole('button', { name: 'Done' }).click()
+  const h = await text(p)
+  expect(h.includes('1.5/135 h'), 'coursework not updated')
+  expect(h.includes('1.5/3.5 h'), 'today not updated')
+  expect(h.includes('Continue today’s session'), 'button should say continue')
+  noErrors(p)
+})
+
+// ---------- Plan vs actual ----------
+
+await test('a missed day shows behind; two sessions today make it up; the plan never changes by itself', async () => {
+  const p = await page()
+  await onboard(p)
+  await p.getByRole('button', { name: 'Log time without the timer' }).click()
+  await p.getByRole('button', { name: 'More minutes' }).click() // 1 h 15
+  for (let i = 0; i < 9; i++) await p.getByRole('button', { name: 'More minutes' }).click() // 3 h 30
+  await p.getByRole('button', { name: 'Log 3 h 30 min' }).click()
+  // Two days later (Dec 2 missed):
+  await p.clock.setFixedTime(new Date('2026-12-03T08:00:00'))
+  await p.reload()
+  await p.getByText('Day 3').waitFor()
+  let h = await text(p)
+  expect(/1\.1 study days behind/.test(h), 'should be 1.1 study days behind: ' + h.match(/[\d.]+ study days? \w+|On track/)?.[0])
+  expect(/As planned/.test(h), 'a missed day inside the slack does not move the exam')
+  await shot(p, '05-behind')
+  // Two sessions today: 3.5 h + 2 h. The extra 2 h count right away: 3.5 h behind → 1.5 h behind.
+  for (const n of [14, 8]) {
+    await p.getByRole('button', { name: 'Log time without the timer' }).click()
+    for (let i = 0; i < n - 4; i++) await p.getByRole('button', { name: 'More minutes' }).click()
+    await p.getByRole('button', { name: /^Log \d/ }).click()
+  }
+  h = await text(p)
+  expect(h.includes('5.5/5.5 h') || h.includes('5.5/'), 'today total wrong: ' + h.match(/[\d.]+\/[\d.]+ h\n/)?.[0])
+  expect(/0\.5 study days behind/.test(h) && h.includes('1 h 30 min behind plan version 1'), 'two sessions should cut the gap: ' + h.match(/[\d.]+ study days? \w+|On track/)?.[0])
+  await p.getByRole('button', { name: 'Plan', exact: true }).click()
+  await p.getByText('Plan vs now').waitFor()
+  const pl = await text(p)
+  expect(pl.includes('Version 1') && !pl.includes('Version 2'), 'plan should still be version 1')
+  await shot(p, '06-plan')
+  noErrors(p)
+})
+
+await test('plan revision needs approval and keeps the old version', async () => {
+  const p = await page()
+  await onboard(p)
+  await p.clock.setFixedTime(new Date('2026-12-08T08:00:00'))
+  await p.reload()
+  await p.getByRole('button', { name: 'Plan', exact: true }).click()
+  await p.getByRole('button', { name: 'Update the plan…' }).click()
+  await p.getByRole('dialog', { name: 'Plan version 2' }).waitFor()
+  await p.waitForTimeout(400) // the sheet's slide-up
+  await shot(p, '07-revision')
+  await p.getByRole('button', { name: 'Keep version 1' }).click()
+  expect(!(await text(p)).includes('Version 2'), 'cancel should not create a version')
+  await p.getByRole('button', { name: 'Update the plan…' }).click()
+  await p.getByRole('button', { name: 'Approve' }).click()
+  await p.getByText('Version 2 · active').waitFor()
+  const t = await text(p)
+  expect(t.includes('Version 1') && t.includes('Fell behind'), 'history should keep version 1 and the reason')
+  await p.getByRole('button', { name: 'Home', exact: true }).click()
+  expect((await text(p)).includes('On track'), 'after a rebase you are on track')
+  noErrors(p)
+})
+
+// ---------- Settings ----------
+
+await test('Settings: more hours preview an earlier date before saving', async () => {
+  const p = await page()
+  await onboard(p)
+  await p.getByRole('button', { name: 'Settings', exact: true }).click()
+  const status = p.getByRole('status', { name: 'Effect on your dates' })
+  const before = await status.innerText()
+  for (let i = 0; i < 3; i++) await p.getByRole('button', { name: 'More weekday hours' }).click()
+  const after = await status.innerText()
+  expect(after !== before && /sooner|−\d+ days?/.test(after), 'preview should show an earlier date: ' + after)
+  // Per-day and a day off.
+  await p.getByRole('button', { name: /^Saturday:/ }).click()
+  await p.getByRole('button', { name: 'Less Saturday hours' }).click()
+  await p.getByLabel('Day off', { exact: true }).fill('2026-12-25')
+  await p.getByRole('button', { name: 'Add day off' }).click()
+  await p.getByRole('button', { name: 'Remove day off Fri, Dec 25' }).waitFor()
+  await shot(p, '08-settings')
+  await p.getByRole('button', { name: 'Save hours' }).click()
+  await p.getByRole('button', { name: 'Home', exact: true }).click()
+  expect((await text(p)).includes('0/5 h'), 'today should now be 5 h')
+  noErrors(p)
+})
+
+await test('AI key: a bad key is refused; a good Gemini key is checked and saved', async () => {
+  const p = await page()
+  await onboard(p)
+  await p.goto(BASE + '#/settings/key')
+  await p.getByRole('textbox', { name: 'API key' }).fill('AIzaBAD-test-key-0000')
+  await p.getByRole('button', { name: 'Save' }).click()
+  await p.getByRole('alert').filter({ hasText: 'Gemini refused the key' }).waitFor()
+  await p.getByRole('textbox', { name: 'API key' }).fill('AIzaGOOD-test-key-0000')
+  await p.getByRole('button', { name: 'Save' }).click()
+  await p.getByText('Key checked and saved on this phone.').waitFor()
+  expect((await text(p)).includes('Model: gemini-3.5-flash'), 'model not shown')
+  p.errors = p.errors.filter((e) => !/status of 400/.test(e))
+  noErrors(p)
+})
+
+// ---------- Licensing ----------
+
+await test('Licensing: steps follow their dependencies; a rule change moves the dates', async () => {
+  const p = await page()
+  await onboard(p)
+  await p.getByRole('button', { name: 'Licensing', exact: true }).click()
+  await p.getByText('Next: Enroll in the 3 courses').waitFor()
+  await shot(p, '09-licensing')
+  await p.getByRole('button', { name: /Enroll in the 3 courses: to do now/ }).click()
+  await p.getByRole('button', { name: 'Mark done' }).click()
+  await p.getByText('Next: Live Scan fingerprints').waitFor()
+  await p.getByRole('button', { name: /Live Scan fingerprints: to do now/ }).click()
+  await p.getByRole('button', { name: 'Mark done' }).click()
+  await p.getByText('Next: Pass the 3 course finals').waitFor()
+  // DRE takes longer than estimated: the application date stays, the exam moves out.
+  await p.getByRole('button', { name: 'Home', exact: true }).click()
+  const examBefore = await p.locator('.big-date').innerText()
+  await p.getByRole('button', { name: 'Licensing', exact: true }).click()
+  await p.getByRole('button', { name: /DRE application processing/ }).click()
+  for (let i = 0; i < 14; i++) await p.getByRole('button', { name: 'More DRE application processing' }).click()
+  await p.getByRole('button', { name: 'Checked today' }).click()
+  expect((await text(p)).includes('28 days'), 'fact not updated')
+  await p.getByRole('button', { name: 'Home', exact: true }).click()
+  const examAfter = await p.locator('.big-date').innerText()
+  expect(examAfter !== examBefore, `exam date should move (${examBefore} → ${examAfter})`)
+  noErrors(p)
+})
+
+await test('course final: passing it marks the course; the certificate completes the step', async () => {
+  const p = await page()
+  await onboard(p)
+  await p.getByRole('button', { name: 'Plan', exact: true }).click()
+  await p.getByRole('button', { name: 'Real Estate Principles: details' }).click()
+  await p.getByRole('button', { name: 'Passed' }).click()
+  await p.getByRole('switch', { name: 'Certificate received' }).click()
+  await p.getByRole('button', { name: 'Done' }).click()
+  const t = await text(p)
+  expect(/Final passed/.test(t) && t.includes('Certificate'), 'course not marked')
+  await p.getByRole('button', { name: 'Home', exact: true }).click()
+  expect((await text(p)).includes('45/135 h'), 'a passed course counts 45 h')
+  noErrors(p)
+})
+
+// ---------- Backup ----------
+
+await test('backup: export, then restore on a fresh phone', async () => {
+  const p = await page()
+  await onboard(p)
+  await p.getByRole('button', { name: 'Log time without the timer' }).click()
+  await p.getByRole('button', { name: 'Log 1 h' }).click()
+  await p.getByRole('button', { name: 'Settings', exact: true }).click()
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Export a backup (JSON)' }).click()])
+  const path = await dl.path()
+  const json = JSON.parse(readFileSync(path, 'utf8'))
+  expect(json.app === 'exam-coach' && json.logs.length === 1 && json.plans.length === 1 && !('apiKey' in json.settings), 'backup content wrong')
+  const q = await page()
+  await onboard(q)
+  await q.goto(BASE + '#/settings/backup')
+  q.on('dialog', (d) => d.accept())
+  await q.getByLabel('Import a backup').setInputFiles(path)
+  await q.getByText('1/135 h').waitFor()
+  noErrors(q)
+})
+
+await test('dark mode', async () => {
+  const p = await page({ colorScheme: 'dark' })
+  await onboard(p)
+  await shot(p, '10-dark-home')
+  await p.getByRole('button', { name: 'Plan', exact: true }).click()
+  await shot(p, '11-dark-plan')
+  noErrors(p)
+})
+
+await browser.close()
+srv.close()
+for (const [s, n, x] of results) console.log(`${s}  ${n}${s === 'PASS' ? ` (${x} ms)` : `\n      ${x}`}`)
+const failed = results.filter((r) => r[0] === 'FAIL').length
+console.log(`\n${results.length - failed}/${results.length} passed`)
+process.exit(failed ? 1 : 0)

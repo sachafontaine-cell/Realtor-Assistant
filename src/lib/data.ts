@@ -1,0 +1,100 @@
+// The app's data in memory, saved to IndexedDB in the background (db.ts).
+import { createStore, uid } from './store'
+import { del, put, readAll } from './db'
+import { dayKey, type Day } from './days'
+import { defaultFacts } from './facts'
+import { defaultCourses, defaultProfile, defaultSettings, type AdminId, type AdminRec, type CourseId, type CourseRec, type Fact, type FactKey, type LogRec, type PlanVersion, type Profile, type Settings, type TimerState, type Track } from './model'
+import type { State } from './plan'
+
+export const settings = createStore<Settings>(defaultSettings())
+export const profile = createStore<Profile>(defaultProfile())
+export const courses = createStore<Record<CourseId, CourseRec>>(defaultCourses())
+export const admin = createStore<Partial<Record<AdminId, AdminRec>>>({})
+export const facts = createStore<Record<FactKey, Fact>>(defaultFacts())
+export const timer = createStore<TimerState | null>(null)
+export const logs = createStore<LogRec[]>([])
+export const plans = createStore<PlanVersion[]>([])
+
+export const loaded = createStore(false)
+
+/** Today's date; changes at midnight while the app is open. */
+export const today = createStore<Day>(dayKey())
+if (typeof setInterval === 'function' && typeof document !== 'undefined') {
+  const tick = () => today.set(dayKey())
+  setInterval(tick, 60000)
+  document.addEventListener('visibilitychange', tick)
+}
+
+/** Reads everything from the phone once, at start (a few milliseconds). */
+export async function load() {
+  const [kv, ls, ps] = await Promise.all([readAll<unknown>('kv'), readAll<LogRec>('logs'), readAll<PlanVersion>('plans')])
+  const k = Object.fromEntries(kv)
+  settings.set({ ...defaultSettings(), ...(k.settings as Partial<Settings> | undefined) })
+  profile.set({ ...defaultProfile(), ...(k.profile as Partial<Profile> | undefined) })
+  courses.set({ ...defaultCourses(), ...(k.courses as Record<CourseId, CourseRec> | undefined) })
+  admin.set((k.admin as Partial<Record<AdminId, AdminRec>> | undefined) ?? {})
+  // New rules added in an update join the saved ones; your edits are kept.
+  facts.set({ ...defaultFacts(), ...(k.facts as Record<FactKey, Fact> | undefined) })
+  timer.set((k.timer as TimerState | null | undefined) ?? null)
+  logs.set(ls.map(([, l]) => l).sort((a, b) => a.at - b.at))
+  plans.set(ps.map(([, p]) => p).sort((a, b) => a.n - b.n))
+  loaded.set(true)
+}
+
+/** Everything the plan engine needs, as one value. */
+export const state = (): State => ({
+  settings: settings.get(), startDay: profile.get().startDay ?? today.get(), courses: courses.get(), logs: logs.get(), admin: admin.get(), facts: facts.get(),
+})
+/** Re-render on any change the plan depends on. */
+export function useAll() { settings.use(); profile.use(); courses.use(); logs.use(); admin.use(); facts.use(); plans.use(); return { state: state(), today: today.use() } }
+
+export function setSettings(patch: Partial<Settings>) {
+  const next = { ...settings.get(), ...patch }
+  for (const k of Object.keys(next) as (keyof Settings)[]) if (next[k] === undefined) delete next[k]
+  settings.set(next)
+  put('kv', 'settings', next)
+}
+export function setProfile(patch: Partial<Profile>) {
+  const next = { ...profile.get(), ...patch }
+  profile.set(next)
+  put('kv', 'profile', next)
+}
+export function setCourse(id: CourseId, patch: Partial<CourseRec>) {
+  const next = { ...courses.get(), [id]: { ...courses.get()[id], ...patch } }
+  courses.set(next)
+  put('kv', 'courses', next)
+}
+export function setAdmin(id: AdminId, rec: AdminRec | undefined) {
+  const next = { ...admin.get() }
+  if (rec) next[id] = rec; else delete next[id]
+  admin.set(next)
+  put('kv', 'admin', next)
+}
+export function setFact(f: Fact) {
+  const next = { ...facts.get(), [f.key]: f }
+  facts.set(next)
+  put('kv', 'facts', next)
+}
+export function setTimer(t: TimerState | null) {
+  timer.set(t)
+  put('kv', 'timer', t)
+}
+
+export function addLog(day: Day, minutes: number, track: Track, how: LogRec['how']): LogRec {
+  const l: LogRec = { id: uid(), day, at: Date.now(), minutes: Math.round(minutes), track, how }
+  logs.set([...logs.get(), l])
+  put('logs', l.id, l)
+  return l
+}
+export function removeLog(id: string) {
+  logs.set(logs.get().filter((l) => l.id !== id))
+  del('logs', id)
+}
+
+/** Saves a new plan version; the one it replaces is kept as superseded. */
+export function savePlan(p: PlanVersion) {
+  const old = plans.get().map((x) => (x.status === 'active' ? { ...x, status: 'superseded' as const } : x))
+  for (const x of old) put('plans', x.id, x)
+  plans.set([...old, p])
+  put('plans', p.id, p)
+}

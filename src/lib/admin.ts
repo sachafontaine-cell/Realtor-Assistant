@@ -1,0 +1,79 @@
+// Licensing as a dependency chain, not a checklist: each step shows what it waits on, its
+// planned date and one exact next action. Steps tied to the courses are read from the courses.
+import type { Day } from './days'
+import { COURSES, type AdminId, type AdminRec, type CourseId, type CourseRec, type Fact, type FactKey } from './model'
+import type { Projection } from './schedule'
+
+export interface Step {
+  id: AdminId
+  title: string
+  deps: AdminId[]
+  action: string
+  url?: string
+  urlLabel?: string
+  /** Read from the courses, not ticked by hand. */
+  auto?: boolean
+  /** "Booked" asks for the exam date, not the day it was done. */
+  dateLabel?: string
+  factKeys?: FactKey[]
+}
+
+export const STEPS: Step[] = [
+  { id: 'enroll', title: 'Enroll in the 3 courses', deps: [], auto: true, factKeys: ['course.minDays'],
+    action: 'Buy the Easy2Pass salesperson package (Principles, Practice, Finance) and start all three the same day: each course’s minimum-days clock starts at enrollment.',
+    url: 'https://reschool.com', urlLabel: 'Easy2Pass' },
+  { id: 'livescan', title: 'Live Scan fingerprints', deps: [],
+    action: 'Print form RE 237 (Live Scan Service Request), take it with photo ID to a Live Scan site, pay the fee, and keep your completed copy for the application.',
+    url: 'https://www.dre.ca.gov/files/pdf/forms/re237.pdf', urlLabel: 'Form RE 237' },
+  { id: 'courses', title: 'Pass the 3 course finals', deps: ['enroll'], auto: true, factKeys: ['course.hours', 'course.finalGap', 'course.finalHours'],
+    action: 'Finish each course’s hours, then take its final as soon as it opens.' },
+  { id: 'certs', title: 'Get the 3 completion certificates', deps: ['courses'], auto: true, factKeys: ['admin.certDays'],
+    action: 'Download each certificate from Easy2Pass right after its final and save it with your license papers.' },
+  { id: 'apply', title: 'Submit the exam + license application (RE 435)', deps: ['certs', 'livescan'],
+    action: 'Apply online in DRE eLicensing (or mail form RE 435) with the 3 certificates, your RE 237 copy and the fee.',
+    url: 'https://dre.ca.gov/Examinees/ComboSales.html', urlLabel: 'DRE: combined application' },
+  { id: 'authorized', title: 'DRE approves the application', deps: ['apply'], factKeys: ['admin.processingDays'],
+    action: 'Watch your email and eLicensing. Once a week, compare DRE’s posted processing date with your filing date.',
+    url: 'https://www.dre.ca.gov/licensees/CurrentTimeframes_ExamLicense.html', urlLabel: 'DRE processing times' },
+  { id: 'booked', title: 'Book the state exam', deps: ['authorized'], dateLabel: 'Exam date', factKeys: ['admin.scheduleDays'],
+    action: 'Schedule in eLicensing the day you’re approved: take the first seat on or after your readiness date.' },
+  { id: 'exam', title: 'Pass the state exam', deps: ['booked'], factKeys: ['exam.passPct', 'exam.questions', 'exam.minutes'],
+    action: 'Bring photo ID; arrive early. 150 questions, 3 hours, 70% to pass.',
+    url: 'https://dre.ca.gov/Examinees/TakingExam.html', urlLabel: 'DRE: taking the exam' },
+  { id: 'license', title: 'License issued', deps: ['exam'], factKeys: ['admin.licenseDays'],
+    action: 'With the combined application, DRE issues the license after you pass. Check eLicensing and save the license.' },
+  { id: 'broker', title: 'Join Premier Realty Associates', deps: ['license'],
+    action: 'Ask Premier Realty to certify you as its salesperson in eLicensing. You can’t act as an agent until a broker employs you.' },
+]
+
+export interface StepState { step: Step; done: boolean; on?: Day; ready: boolean; planned?: Day }
+
+/** Status of every step: done, ready to do now (all it waits on is done), or waiting. */
+export function steps(admin: Partial<Record<AdminId, AdminRec>>, courses: Record<CourseId, CourseRec>, p?: Projection): StepState[] {
+  const list = COURSES.map((c) => courses[c.id])
+  const auto: Partial<Record<AdminId, { done: boolean; on?: Day }>> = {
+    enroll: { done: list.every((c) => c.enrolledOn), on: list.map((c) => c.enrolledOn).filter(Boolean).sort().at(-1) },
+    courses: { done: list.every((c) => c.final === 'passed'), on: list.map((c) => c.finalOn).filter(Boolean).sort().at(-1) },
+    certs: { done: list.every((c) => c.cert), on: list.map((c) => c.certOn).filter(Boolean).sort().at(-1) },
+  }
+  const planned: Partial<Record<AdminId, Day | undefined>> = p ? {
+    courses: p.coursesDone, certs: p.certs, apply: p.apply, authorized: p.authorized, booked: p.exam, exam: p.exam, license: p.license, broker: p.license,
+  } : {}
+  const state = new Map<AdminId, { done: boolean; on?: Day }>()
+  for (const s of STEPS) {
+    const a = auto[s.id] ?? { done: admin[s.id]?.status === 'done', on: admin[s.id]?.on }
+    state.set(s.id, a)
+  }
+  return STEPS.map((s) => {
+    const st = state.get(s.id)!
+    return { step: s, done: st.done, on: st.on, ready: !st.done && s.deps.every((d) => state.get(d)!.done), planned: planned[s.id] }
+  })
+}
+
+/** The one step to do now: the first that's ready (Live Scan early, as soon as you're enrolled). */
+export function nextStep(list: StepState[]): StepState | undefined {
+  const ready = list.filter((s) => s.ready)
+  return ready.find((s) => s.step.id === 'enroll') ?? ready.find((s) => s.step.id === 'livescan') ?? ready[0]
+}
+
+export const factList = (facts: Record<FactKey, Fact>, keys: FactKey[] = []) => keys.map((k) => facts[k])

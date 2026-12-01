@@ -1,0 +1,101 @@
+// The app's records. Everything lives on this phone (IndexedDB), with a JSON backup.
+import type { Day } from './days'
+
+export type CourseId = 'principles' | 'practice' | 'finance'
+/** What a study block was for: one of the three courses, or exam prep after the coursework. */
+export type Track = CourseId | 'prep'
+
+export const COURSES: { id: CourseId; name: string; short: string }[] = [
+  { id: 'principles', name: 'Real Estate Principles', short: 'Principles' },
+  { id: 'practice', name: 'Real Estate Practice', short: 'Practice' },
+  { id: 'finance', name: 'Real Estate Finance', short: 'Finance' },
+]
+export const trackName = (t: Track) => (t === 'prep' ? 'Exam prep' : COURSES.find((c) => c.id === t)!.short)
+
+export interface Settings {
+  apiKey?: string
+  geminiModel?: string
+  /** Study minutes per weekday, Sunday first. */
+  week: number[]
+  /** Days with no study (vacations, family weekends). */
+  daysOff: Day[]
+  /** Exam-prep hours after the coursework (practice exams, review). */
+  prepHours: number
+}
+export const defaultSettings = (): Settings => ({ week: [120, 210, 210, 210, 210, 210, 120], daysOff: [], prepHours: 24 })
+
+export interface Profile {
+  onboarded: boolean
+  /** The first day of the plan. */
+  startDay?: Day
+}
+export const defaultProfile = (): Profile => ({ onboarded: false })
+
+export interface CourseRec {
+  id: CourseId
+  /** Enrollment starts the provider's minimum-days clock. */
+  enrolledOn?: Day
+  final: 'pending' | 'passed' | 'failed'
+  finalOn?: Day
+  finalScore?: number
+  cert: boolean
+  certOn?: Day
+}
+export const defaultCourses = (): Record<CourseId, CourseRec> =>
+  Object.fromEntries(COURSES.map((c) => [c.id, { id: c.id, final: 'pending', cert: false }])) as Record<CourseId, CourseRec>
+
+/** One block of study time. Two sessions on the same day are two records. */
+export interface LogRec {
+  id: string
+  day: Day
+  at: number
+  minutes: number
+  track: Track
+  how: 'timer' | 'manual' | 'before'
+}
+
+export type AdminId = 'enroll' | 'livescan' | 'courses' | 'certs' | 'apply' | 'authorized' | 'booked' | 'exam' | 'license' | 'broker'
+export interface AdminRec {
+  status: 'todo' | 'done'
+  /** When it was done. For "booked": the exam date. */
+  on?: Day
+}
+
+/** A licensing or provider rule the plan depends on: stored with its source, never assumed timeless. */
+export interface Fact {
+  key: FactKey
+  label: string
+  value: number
+  unit: 'days' | 'hours' | 'minutes' | 'questions' | '%'
+  tier: 'official' | 'provider' | 'estimate'
+  source: string
+  url: string
+  note?: string
+  verifiedOn?: Day
+  history: { value: number; on: Day; verifiedOn?: Day }[]
+}
+export type FactKey =
+  | 'course.hours' | 'course.minDays' | 'course.finalGap' | 'course.finalHours'
+  | 'exam.passPct' | 'exam.questions' | 'exam.minutes'
+  | 'admin.certDays' | 'admin.processingDays' | 'admin.scheduleDays' | 'admin.licenseDays'
+
+export type MilestoneId = `hours:${CourseId}` | `final:${CourseId}` | 'coursesDone' | 'apply' | 'authorized' | 'studyReady' | 'exam' | 'license'
+
+/** One locked version of the Master Plan. A new version only with your approval. */
+export interface PlanVersion {
+  id: string
+  n: number
+  at: number
+  reason: string
+  status: 'active' | 'superseded'
+  startDay: Day
+  /** Study minutes logged before the plan's first day. */
+  baseDone: number
+  inputs: { week: number[]; daysOff: Day[]; prepHours: number }
+  /** Planned study minutes per day (finals not included). */
+  daily: Record<Day, number>
+  milestones: Partial<Record<MilestoneId, Day>>
+}
+
+/** A running study timer survives closing the app. */
+export interface TimerState { track: Track; startedAt?: number; accMs: number }
