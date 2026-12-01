@@ -185,9 +185,11 @@ describe('facts and licensing', () => {
     expect(nextStep(list)!.step.id).toBe('enroll')
     for (const k of Object.keys(c) as (keyof typeof c)[]) c[k].enrolledOn = T
     list = steps({}, c)
-    expect(nextStep(list)!.step.id).toBe('livescan')
-    expect(list.find((s) => s.step.id === 'apply')!.ready).toBe(false)
-    list = steps({ livescan: { status: 'done', on: T } }, c)
     expect(nextStep(list)!.step.id).toBe('courses')
+    expect(list.find((s) => s.step.id === 'livescan')!.ready).toBe(false) // DRE: at application time or after
+    expect(list.find((s) => s.step.id === 'apply')!.ready).toBe(false)
+    for (const k of Object.keys(c) as (keyof typeof c)[]) Object.assign(c[k], { final: 'passed', cert: true })
+    list = steps({}, c)
+    expect(nextStep(list)!.step.id).toBe('livescan')
   })
 })

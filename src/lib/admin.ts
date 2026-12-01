@@ -22,8 +22,8 @@ export const STEPS: Step[] = [
   { id: 'enroll', title: 'Enroll in the 3 courses', deps: [], auto: true, factKeys: ['course.minDays'],
     action: 'Buy the Easy2Pass salesperson package (Principles, Practice, Finance) and start all three the same day: each course’s minimum-days clock starts at enrollment.',
     url: 'https://reschool.com', urlLabel: 'Easy2Pass' },
-  { id: 'livescan', title: 'Live Scan fingerprints', deps: [],
-    action: 'Print form RE 237 (Live Scan Service Request), take it with photo ID to a Live Scan site, pay the fee, and keep your completed copy for the application.',
+  { id: 'livescan', title: 'Live Scan fingerprints', deps: ['certs'],
+    action: 'The week you apply (DRE: at the time you submit the application or after): print form RE 237, take it with photo ID to a Live Scan site, pay the $49 DRE fee plus the site’s own fee, and keep your copy for the application.',
     url: 'https://www.dre.ca.gov/files/pdf/forms/re237.pdf', urlLabel: 'Form RE 237' },
   { id: 'courses', title: 'Pass the 3 course finals', deps: ['enroll'], auto: true, factKeys: ['course.hours', 'course.finalGap', 'course.finalHours'],
     action: 'Finish each course’s hours, then take its final as soon as it opens.' },
@@ -57,7 +57,7 @@ export function steps(admin: Partial<Record<AdminId, AdminRec>>, courses: Record
     certs: { done: list.every((c) => c.cert), on: list.map((c) => c.certOn).filter(Boolean).sort().at(-1) },
   }
   const planned: Partial<Record<AdminId, Day | undefined>> = p ? {
-    courses: p.coursesDone, certs: p.certs, apply: p.apply, authorized: p.authorized, booked: p.exam, exam: p.exam, license: p.license, broker: p.license,
+    livescan: p.apply, courses: p.coursesDone, certs: p.certs, apply: p.apply, authorized: p.authorized, booked: p.exam, exam: p.exam, license: p.license, broker: p.license,
   } : {}
   const state = new Map<AdminId, { done: boolean; on?: Day }>()
   for (const s of STEPS) {
@@ -70,10 +70,9 @@ export function steps(admin: Partial<Record<AdminId, AdminRec>>, courses: Record
   })
 }
 
-/** The one step to do now: the first that's ready (Live Scan early, as soon as you're enrolled). */
+/** The one step to do now: the first that's ready. */
 export function nextStep(list: StepState[]): StepState | undefined {
-  const ready = list.filter((s) => s.ready)
-  return ready.find((s) => s.step.id === 'enroll') ?? ready.find((s) => s.step.id === 'livescan') ?? ready[0]
+  return list.find((s) => s.ready)
 }
 
 export const factList = (facts: Record<FactKey, Fact>, keys: FactKey[] = []) => keys.map((k) => facts[k])

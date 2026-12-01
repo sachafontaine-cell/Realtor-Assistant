@@ -363,9 +363,6 @@ await test('Licensing: steps follow their dependencies; a rule change moves the 
   await shot(p, '09-licensing')
   await p.getByRole('button', { name: /Enroll in the 3 courses: to do now/ }).click()
   await p.getByRole('button', { name: 'Mark done' }).click()
-  await p.getByText('Next: Live Scan fingerprints').waitFor()
-  await p.getByRole('button', { name: /Live Scan fingerprints: to do now/ }).click()
-  await p.getByRole('button', { name: 'Mark done' }).click()
   await p.getByText('Next: Pass the 3 course finals').waitFor()
   // DRE takes longer than estimated: the application date stays, the exam moves out.
   await p.getByRole('button', { name: 'Home', exact: true }).click()

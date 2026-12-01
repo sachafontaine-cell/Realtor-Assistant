@@ -35,7 +35,7 @@ Open the link above in **Chrome** → ⋮ → **Install app**, then answer the o
 - **Home**: today's study blocks (and course finals on the day they're planned), coursework hours (x/135, %), today's hours, plan status (*on track / N study days ahead / behind*), state exam odds, weak topics, the next licensing step, and the **projected exam date** with what sets it. One big *Start today's session* button.
 - **The exam date follows you**: recomputed from your actual log. A missed day pushes it out, a second session pulls it in, more weekly hours bring it closer. Home says what sets the date right now: the course-final waiting rules (with your days of slack), your coursework pace then DRE's steps, your exam-prep pace, or DRE alone.
 - **Plan**: the locked version next to *now* for every milestone; the three courses (hours, when each final opens, final + score, certificate, *Match Easy2Pass*); week by week; the study log; every plan version. A new version only when you tap **Approve**.
-- **Licensing**: the steps as a dependency chain (enroll → Live Scan → finals → certificates → RE 435 → DRE approval → book → pass → license → Premier Realty), each with its planned date and exact next action; the **rules** the plan uses, each with source, tier and last-checked date.
+- **Licensing**: the steps as a dependency chain (enroll → finals → certificates → Live Scan the week you apply → RE 435 → DRE approval → book → pass → license → Premier Realty), each with its planned date and exact next action; the **rules** the plan uses, each with source, tier and last-checked date.
 - **Settings**: study hours per weekday/weekend/day, days off, exam-prep hours, with a **live preview** of how your dates move before you save.
 
 ### Study engine (Phase 2)
