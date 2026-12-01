@@ -1,9 +1,9 @@
-# Realtor Sidekick
+# AI-Realtor
 
 California real-estate **salesperson** license, on one plan: the three Easy2Pass courses (Principles, Practice, Finance), daily study sessions with quizzes, the state exam, and the licensing steps through Premier Realty. For the phone (Pixel, Chrome). Installable, opens offline.
 Same family as Hablemos, Chef Luc, Travel Sidekick and the Control Center: navy and gold, the fleur-de-lis.
 
-- **Open it:** https://sachafontaine-cell.github.io/Realtor-Assistant/ then Chrome ⋮ → *Install app* (or *Add to Home screen*). Home-screen name: *Realtor*.
+- **Open it:** https://sachafontaine-cell.github.io/Realtor-Assistant/ then Chrome ⋮ → *Install app* (or *Add to Home screen*). Home-screen name: *AI-Realtor*.
 - **Update:** automatic. The app checks when opened and every 30 minutes, and updates when you leave it (never mid-session). Settings → the version at the bottom checks right away.
 
 ![Home, a quiz answer with its explanation, the session recap, Progress](docs/screens-1.png)
@@ -69,10 +69,9 @@ Open the link above in **Chrome** → ⋮ → **Install app**, then answer the o
 ## Choices made (and how to undo them)
 | Choice | Why | To change it |
 |---|---|---|
-| Finals spaced 18 days apart | Some providers do this; safer until Easy2Pass confirms | Licensing → Rules → *Minimum days between finals* → 0 if allowed |
+| Finals spaced 18 days apart, 100 questions, 60% to pass, certificate right away | Easy2Pass’s own pages (checked Dec 1, 2026) | Licensing → Rules |
 | DRE processing 14 days, seat 21, license 14 | Estimates: DRE posts processing times weekly | Licensing → Rules |
 | Exam 3 hours, 150 questions, 70% | DRE's *Taking the Exam* page (checked Dec 1, 2026) | Licensing → Rules |
-| Course finals 100 questions, 70% | Estimates until Easy2Pass rules are loaded (Phase 3) | Licensing → Rules |
 | Category weights 25/17/15/14/12/9/8 | DRE salesperson examination content outline | `CATEGORIES` in `src/lib/content.ts` |
 | Course-final category split | Estimates until the Easy2Pass outlines are loaded | `COURSE_WEIGHTS` in `src/lib/content.ts` |
 | Weak topic cleared after 4 of 5 right across 2 sessions | Recent, repeated evidence, not one lucky session | `WEAK` in `src/lib/mastery.ts` |

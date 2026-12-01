@@ -31,7 +31,7 @@ export function Home() {
   return (
     <main class="main">
       <div class="between">
-        <div class="brand"><Fleur size={24} /><h1 class="h1">Realtor Sidekick</h1></div>
+        <div class="brand"><Fleur size={24} /><h1 class="h1">AI-Realtor</h1></div>
         {plan && <span class="chip plain">Day {diffDays(plan.startDay, today) + 1}</span>}
       </div>
 

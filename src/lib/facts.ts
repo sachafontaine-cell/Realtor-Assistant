@@ -10,19 +10,21 @@ const DRE_COMBO = 'https://dre.ca.gov/Examinees/ComboSales.html'
 const DRE_TIMES = 'https://www.dre.ca.gov/licensees/CurrentTimeframes_ExamLicense.html'
 const CSRE_TIME = 'https://reschool.com/?p=5155'
 const CHECKED: Day = '2026-12-01'
+const E2P = 'https://www.easy2pass.com/'
+const E2P_FAQ = 'https://www.easy2pass.com/frequently-asked-questions/'
 
 type Seed = Omit<Fact, 'history'>
 const SEEDS: Seed[] = [
   { key: 'course.hours', label: 'Hours per course', value: 45, unit: 'hours', tier: 'official', source: 'DRE: salesperson education (3 courses × 45 hours)', url: DRE_COMBO, verifiedOn: CHECKED },
-  { key: 'course.minDays', label: 'Minimum days per course', value: 18, unit: 'days', tier: 'provider', source: 'California School of Real Estate: time to complete', url: CSRE_TIME, verifiedOn: CHECKED, note: 'DRE rule: a course can’t be finished in under 2½ weeks. Providers apply 18 days from enrollment. Confirm with Easy2Pass when you enroll.' },
-  { key: 'course.finalGap', label: 'Minimum days between finals', value: 18, unit: 'days', tier: 'provider', source: 'Some providers space finals 2½ weeks apart (e.g. CE Shop)', url: CSRE_TIME, note: 'Kept at 18 to be safe. If Easy2Pass lets you take finals back to back, set this to 0: your dates move earlier.' },
-  { key: 'course.finalHours', label: 'Course final (time to set aside)', value: 2, unit: 'hours', tier: 'estimate', source: 'Estimate until the Easy2Pass rules are loaded', url: 'https://reschool.com', note: 'Replace with Easy2Pass’s final-exam length.' },
+  { key: 'course.minDays', label: 'Minimum days per course', value: 18, unit: 'days', tier: 'provider', source: 'Easy2Pass: open-book finals after each 18 days', url: E2P, verifiedOn: CHECKED, note: 'Easy2Pass: “as little as 2½ weeks each course (× 3 courses) equaling 7½ weeks total.” DRE’s rule: no course in under 2½ weeks.' },
+  { key: 'course.finalGap', label: 'Minimum days between finals', value: 18, unit: 'days', tier: 'provider', source: 'Easy2Pass: finals after each 18 days; 7½ weeks for all three', url: E2P_FAQ, verifiedOn: CHECKED, note: 'Easy2Pass spaces the three finals 18 days apart (54 days minimum in all). If they tell you otherwise, change it here.' },
+  { key: 'course.finalHours', label: 'Course final (time to set aside)', value: 2, unit: 'hours', tier: 'estimate', source: 'Estimate: 100 open-book questions (Easy2Pass does not state a time limit)', url: E2P },
   { key: 'exam.passPct', label: 'State exam: passing score', value: 70, unit: '%', tier: 'official', source: 'DRE: salesperson examination content', url: DRE_CONTENT, verifiedOn: CHECKED },
   { key: 'exam.questions', label: 'State exam: questions', value: 150, unit: 'questions', tier: 'official', source: 'DRE: taking the exam', url: DRE_EXAM, verifiedOn: CHECKED },
   { key: 'exam.minutes', label: 'State exam: time allowed', value: 180, unit: 'minutes', tier: 'official', source: 'DRE: taking the exam', url: DRE_EXAM, verifiedOn: CHECKED },
-  { key: 'final.passPct', label: 'Course final: passing score', value: 70, unit: '%', tier: 'estimate', source: 'Estimate until the Easy2Pass rules are loaded', url: 'https://reschool.com', note: 'Used for the pass likelihood of each course final. Replace with Easy2Pass’s passing score.' },
-  { key: 'final.questions', label: 'Course final: questions', value: 100, unit: 'questions', tier: 'estimate', source: 'Estimate until the Easy2Pass rules are loaded', url: 'https://reschool.com' },
-  { key: 'admin.certDays', label: 'Certificate after a final', value: 3, unit: 'days', tier: 'estimate', source: 'Estimate until the Easy2Pass rules are loaded', url: 'https://reschool.com' },
+  { key: 'final.passPct', label: 'Course final: passing score', value: 60, unit: '%', tier: 'provider', source: 'Easy2Pass: open-book final, pass with 60% or higher', url: E2P, verifiedOn: CHECKED },
+  { key: 'final.questions', label: 'Course final: questions', value: 100, unit: 'questions', tier: 'provider', source: 'Easy2Pass: 100 multiple-choice questions', url: E2P, verifiedOn: CHECKED },
+  { key: 'admin.certDays', label: 'Certificate after a final', value: 0, unit: 'days', tier: 'provider', source: 'Easy2Pass: certificate downloadable right after passing', url: E2P, verifiedOn: CHECKED },
   { key: 'admin.processingDays', label: 'DRE application processing', value: 14, unit: 'days', tier: 'estimate', source: 'DRE: current processing timeframes (updated weekly)', url: DRE_TIMES, note: 'A spring 2026 snapshot showed about 2 weeks. Check the page and update this number before you apply.' },
   { key: 'admin.scheduleDays', label: 'From approval to exam seat', value: 21, unit: 'days', tier: 'estimate', source: 'Estimate: exam seat availability', url: DRE_COMBO, note: 'Update once you see the dates offered in eLicensing.' },
   { key: 'admin.licenseDays', label: 'License after passing', value: 14, unit: 'days', tier: 'estimate', source: 'DRE: combined exam and license application', url: DRE_COMBO },

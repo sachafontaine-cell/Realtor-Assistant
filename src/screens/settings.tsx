@@ -220,7 +220,7 @@ function About() {
   useEffect(() => { void checkForUpdate() }, [])
   return (
     <button class="ver press" onClick={async () => { setSt('Checking…'); setSt((await updateNow()) === 'latest' ? 'Up to date' : 'Updating…') }}>
-      <Fleur size={18} /> Realtor Sidekick {__VERSION__} · {st || 'Check for updates'}
+      <Fleur size={18} /> AI-Realtor {__VERSION__} · {st || 'Check for updates'}
     </button>
   )
 }

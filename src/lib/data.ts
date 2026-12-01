@@ -41,7 +41,11 @@ export async function load() {
   courses.set({ ...defaultCourses(), ...(k.courses as Record<CourseId, CourseRec> | undefined) })
   admin.set((k.admin as Partial<Record<AdminId, AdminRec>> | undefined) ?? {})
   // New rules added in an update join the saved ones; your edits are kept.
-  facts.set({ ...defaultFacts(), ...(k.facts as Record<FactKey, Fact> | undefined) })
+  // Rules you changed are kept; rules you never touched follow the app's latest checked values.
+  const saved = (k.facts as Record<FactKey, Fact> | undefined) ?? ({} as Record<FactKey, Fact>)
+  const base = defaultFacts()
+  for (const key of Object.keys(saved) as FactKey[]) if (saved[key].history?.length) base[key] = saved[key]
+  facts.set(base)
   timer.set((k.timer as TimerState | null | undefined) ?? null)
   logs.set(ls.map(([, l]) => l).sort((a, b) => a.at - b.at))
   plans.set(ps.map(([, p]) => p).sort((a, b) => a.n - b.n))

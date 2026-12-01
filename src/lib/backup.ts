@@ -33,7 +33,7 @@ export function makeBackup(now = new Date()): Backup {
   }
 }
 
-export const backupName = (now = new Date()) => `realtor-sidekick-backup-${now.toISOString().slice(0, 10)}.json`
+export const backupName = (now = new Date()) => `ai-realtor-backup-${now.toISOString().slice(0, 10)}.json`
 
 const hasId = (x: unknown): x is { id: string } => !!x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string'
 const isObj = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x)
@@ -41,7 +41,7 @@ const isObj = (x: unknown) => !!x && typeof x === 'object' && !Array.isArray(x)
 /** Checks a file before anything is replaced. */
 export function readBackup(raw: unknown): { ok: true; data: Backup } | { ok: false; why: string } {
   const b = raw as Partial<Backup> | null
-  if (!b || typeof b !== 'object' || b.app !== 'exam-coach') return { ok: false, why: 'This file is not a Realtor Sidekick backup.' }
+  if (!b || typeof b !== 'object' || b.app !== 'exam-coach') return { ok: false, why: 'This file is not an AI-Realtor backup.' }
   if (b.format !== 1 && b.format !== 2) return { ok: false, why: 'This backup is from a newer version: update the app first.' }
   for (const k of ['logs', 'plans', 'questions', 'attempts', 'sessions'] as const) if ((k === 'logs' || k === 'plans' || b[k] !== undefined) && (!Array.isArray(b[k]) || !b[k]!.every(hasId))) return { ok: false, why: `The backup is damaged (${k}).` }
   for (const k of ['settings', 'profile', 'courses', 'admin', 'facts'] as const) if (!isObj(b[k])) return { ok: false, why: `The backup is damaged (${k}).` }
