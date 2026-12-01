@@ -1,13 +1,14 @@
-// IndexedDB on the phone: one database, three tables (settings and records, the study log, plan
-// versions). Everything is read once at start (a few hundred small records) and written in the
+// IndexedDB on the phone: one database, six tables (settings and records, the study log, plan
+// versions, questions, answers, sessions). Everything is read once at start (a few hundred small records) and written in the
 // background, so a tap never waits for storage.
 // Without IndexedDB (tests, a locked-down browser) the data lives in memory for the visit.
 
-export const TABLES = ['kv', 'logs', 'plans'] as const
+export const TABLES = ['kv', 'logs', 'plans', 'questions', 'attempts', 'sessions'] as const
 export type Table = (typeof TABLES)[number]
 
+// Kept from the first name, so data already on the phone stays.
 const NAME = 'exam-coach'
-const VERSION = 1
+const VERSION = 2
 
 let dbp: Promise<IDBDatabase | null> | null = null
 const mem = new Map<Table, Map<string, unknown>>(TABLES.map((t) => [t, new Map()]))

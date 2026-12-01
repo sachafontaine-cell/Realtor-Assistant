@@ -27,8 +27,8 @@ export default defineConfig({
       injectRegister: 'inline',
       includeAssets: ['apple-touch-icon.png', 'favicon.png'],
       manifest: {
-        name: 'CA Salesperson Exam Coach',
-        short_name: 'Exam Coach',
+        name: 'Realtor Sidekick',
+        short_name: 'Realtor',
         description: 'California real-estate salesperson license: coursework, exam prep and licensing, on one plan.',
         lang: 'en',
         start_url: BASE,

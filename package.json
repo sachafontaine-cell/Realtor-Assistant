@@ -13,6 +13,7 @@
     "icons": "node scripts/icons.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "^1.16.0",
     "preact": "^10.29.8"
   },
   "devDependencies": {

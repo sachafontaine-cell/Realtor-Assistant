@@ -2,16 +2,23 @@
 // the exam lands at your real pace. One big button starts today's session.
 import { diffDays, fmtDay, fmtMin, fmtShift, hrs } from '../lib/days'
 import { courseworkMin } from '../lib/plan'
-import { useLive } from '../lib/live'
+import { pct, useStudy } from '../lib/live'
+import { activeWeak } from '../lib/mastery'
+import { live } from '../lib/session'
+import { reviewDue, WeeklyReview } from './progress'
 import { nextStep, steps } from '../lib/admin'
 import { go, open, overlays } from '../lib/nav'
+import { profile } from '../lib/data'
 import { COURSES, trackName } from '../lib/model'
 import { whySetBy } from '../lib/schedule'
 import { Fleur, Icon, Pace } from '../ui'
 import { LogSheet } from './log'
 
 export function Home() {
-  const { state, today, proj, plan, v, todayCap, blocks } = useLive()
+  const { state, today, proj, plan, v, todayCap, blocks, odds, weak, attempts } = useStudy()
+  const session = live.use()
+  const exam = odds[0].l
+  const lastReview = profile.use().lastReview
   overlays.use()
   const need = state.facts['course.hours'].value * 60 * COURSES.length
   const cw = courseworkMin(state)
@@ -24,7 +31,7 @@ export function Home() {
   return (
     <main class="main">
       <div class="between">
-        <div class="brand"><Fleur size={24} /><h1 class="h1">Exam Coach</h1></div>
+        <div class="brand"><Fleur size={24} /><h1 class="h1">Realtor Sidekick</h1></div>
         {plan && <span class="chip plain">Day {diffDays(plan.startDay, today) + 1}</span>}
       </div>
 
@@ -46,7 +53,12 @@ export function Home() {
         <div class="kpi"><span>Coursework</span><b class="num">{hrs(cw)}/{hrs(need)} h ({Math.round((cw / need) * 100)}%)</b><div class="bar"><span style={{ width: `${Math.min(100, (cw / need) * 100)}%` }} /></div></div>
         <div class="kpi"><span>Today</span><b class="num">{hrs(doneToday)}/{hrs(todayTarget)} h</b></div>
         {v && <div class="kpi"><span>Plan</span><Pace days={v.days} />{Math.abs(v.minutes) >= 15 && <span class="sub">{fmtMin(v.minutes)} {v.minutes > 0 ? 'ahead of' : 'behind'} plan version {plan!.n}</span>}</div>}
-        <div class="kpi"><span>Pass likelihood</span><span class="chip plain">After your first quizzes</span></div>
+        <button class="kpi press" style={{ textAlign: 'left', width: '100%' }} onClick={() => go('progress')}>
+          <span>State exam odds</span>
+          {exam.status === 'ok' ? <b class="num">{pct(exam.p)} likely</b> : <span class="chip plain">{attempts.length ? `${exam.have}/${exam.need} answers` : 'After your first quiz'}</span>}
+          {exam.status === 'ok' && <span class="sub">Expected score {pct(exam.expected)} · confidence {exam.confidence}</span>}
+        </button>
+        <div class="kpi"><span>Weak topics</span><b class="num">{activeWeak(weak).length} active / {weak.filter((w) => w.status === 'retired').length} cleared</b></div>
         {next && (
           <button class="kpi press" style={{ textAlign: 'left', width: '100%' }} onClick={() => go('licensing')}>
             <span>Next step</span><b>{next.step.title}</b>
@@ -64,10 +76,14 @@ export function Home() {
       ) : <p class="err" role="alert">{proj.why}</p>}
 
       <div class="startdock">
-        <button class="btn btn-primary btn-big press" onClick={() => go('session')}>{doneToday && !studyLeft ? 'Study more' : doneToday ? 'Continue today’s session' : 'Start today’s session'}</button>
+        {plan && reviewDue(lastReview, plan.startDay, today) && (
+          <button class="banner press" onClick={() => open({ kind: 'review' })}><Icon.chart /><span class="grow"><b>Weekly review is due</b><br /><span class="muted">2 minutes: pace, smallest catch-up, readiness.</span></span><Icon.chev /></button>
+        )}
+        <button class="btn btn-primary btn-big press" onClick={() => { const l = live.get(); if (l && (l.kind !== 'daily' || l.step === 'recap' || l.rec.day !== today)) live.set(null); go('session') }}>{session && session.kind === 'daily' && session.step !== 'recap' ? 'Continue today’s session' : doneToday && !studyLeft ? 'Study more' : doneToday ? 'Continue today’s session' : 'Start today’s session'}</button>
         <button class="btn btn-quiet press" onClick={() => open({ kind: 'log' })}><Icon.plus />Log time without the timer</button>
       </div>
       {overlays.get().some((o) => o.kind === 'log') && <LogSheet />}
+      {overlays.get().some((o) => o.kind === 'review') && <WeeklyReview />}
     </main>
   )
 }

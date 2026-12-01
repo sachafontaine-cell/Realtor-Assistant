@@ -1,5 +1,6 @@
 // The app's records. Everything lives on this phone (IndexedDB), with a JSON backup.
 import type { Day } from './days'
+import type { CatId } from './content'
 
 export type CourseId = 'principles' | 'practice' | 'finance'
 /** What a study block was for: one of the three courses, or exam prep after the coursework. */
@@ -21,13 +22,19 @@ export interface Settings {
   daysOff: Day[]
   /** Exam-prep hours after the coursework (practice exams, review). */
   prepHours: number
+  /** Book the state exam when the expected score reaches this (%), above the 70% legal pass. */
+  readyTarget: number
+  quizSize: number
+  mockSize: number
 }
-export const defaultSettings = (): Settings => ({ week: [120, 210, 210, 210, 210, 210, 120], daysOff: [], prepHours: 24 })
+export const defaultSettings = (): Settings => ({ week: [120, 210, 210, 210, 210, 210, 120], daysOff: [], prepHours: 24, readyTarget: 80, quizSize: 15, mockSize: 50 })
 
 export interface Profile {
   onboarded: boolean
   /** The first day of the plan. */
   startDay?: Day
+  /** The last weekly review. */
+  lastReview?: Day
 }
 export const defaultProfile = (): Profile => ({ onboarded: false })
 
@@ -76,7 +83,7 @@ export interface Fact {
 }
 export type FactKey =
   | 'course.hours' | 'course.minDays' | 'course.finalGap' | 'course.finalHours'
-  | 'exam.passPct' | 'exam.questions' | 'exam.minutes'
+  | 'exam.passPct' | 'exam.questions' | 'exam.minutes' | 'final.passPct' | 'final.questions'
   | 'admin.certDays' | 'admin.processingDays' | 'admin.scheduleDays' | 'admin.licenseDays'
 
 export type MilestoneId = `hours:${CourseId}` | `final:${CourseId}` | 'coursesDone' | 'apply' | 'authorized' | 'studyReady' | 'exam' | 'license'
@@ -99,3 +106,54 @@ export interface PlanVersion {
 
 /** A running study timer survives closing the app. */
 export interface TimerState { track: Track; startedAt?: number; accMs: number }
+
+/** A practice question (never a copy of a real exam or provider question bank). */
+export interface Question {
+  id: string
+  topic: string
+  cat: CatId
+  stem: string
+  options: string[]
+  answer: number
+  explain: string
+  /** Why each wrong option is wrong (same order as options; empty for the right one). */
+  why?: string[]
+  /** One memorable distinction or example. */
+  tip?: string
+  difficulty: 1 | 2 | 3
+  source: 'seed' | 'ai' | 'math'
+  /** The AI that wrote it (and checked it). */
+  model?: string
+  at: number
+}
+
+/** One answer. "Not sure" answers count as weak even when right. */
+export interface Attempt {
+  id: string
+  q: string
+  topic: string
+  cat: CatId
+  correct: boolean
+  sure: boolean
+  ms: number
+  session: string
+  mode: 'review' | 'quiz' | 'math' | 'mock' | 'practice'
+  timed?: boolean
+  day: Day
+  at: number
+}
+
+/** A study session: the steps you did and their results. */
+export interface SessionRec {
+  id: string
+  day: Day
+  at: number
+  end?: number
+  kind: 'daily' | 'mock' | 'practice'
+  studyMin: number
+  review?: { n: number; correct: number }
+  quiz?: { n: number; correct: number }
+  math?: { n: number; correct: number }
+  newWeak?: string[]
+  cleared?: string[]
+}

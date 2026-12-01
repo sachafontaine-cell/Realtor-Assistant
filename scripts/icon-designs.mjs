@@ -14,7 +14,7 @@ export const DESIGNS = {
   house: (s = 1) => `<g transform="translate(256 256) scale(${s}) translate(-256 -256)">
     <path d="M256 70 L448 232 L412 232 L412 432 L100 432 L100 232 L64 232 Z" fill="none" stroke="${GOLD}" stroke-width="30" stroke-linejoin="round"/>
     <rect x="330" y="96" width="44" height="80" fill="${GOLD}"/>
-    ${fleur(256, 318, 176, GOLD)}
+    ${fleur(256, 300, 136, GOLD)}
   </g>`,
 }
 

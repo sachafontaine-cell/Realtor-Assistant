@@ -32,10 +32,26 @@ async function page(opts = {}) {
   p.on('pageerror', (e) => p.errors.push(e.message))
   p.on('console', (m) => { if (m.type() === 'error') p.errors.push(m.text()) })
   await p.clock.setFixedTime(opts.time ?? DAY1)
-  // Gemini's model list (the key check). Nothing else goes to the network.
-  await ctx.route('https://generativelanguage.googleapis.com/**', (r) => r.request().headers()['x-goog-api-key'] === 'AIzaGOOD-test-key-0000'
-    ? r.fulfill({ json: { models: [{ name: 'models/gemini-3.5-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-flash-latest', supportedGenerationMethods: ['generateContent'] }] } })
-    : r.fulfill({ status: 400, json: { error: { message: 'API key not valid. Please pass a valid API key.' } } }))
+  // Gemini: the model list (key check), question writing and question checking. Nothing else
+  // goes to the network.
+  p.gemini = []
+  await ctx.route('https://generativelanguage.googleapis.com/**', (r) => {
+    const req = r.request()
+    if (req.headers()['x-goog-api-key'] !== 'AIzaGOOD-test-key-0000') return r.fulfill({ status: 400, json: { error: { message: 'API key not valid. Please pass a valid API key.' } } })
+    if (req.method() === 'GET') return r.fulfill({ json: { models: [{ name: 'models/gemini-3.5-flash', supportedGenerationMethods: ['generateContent'] }, { name: 'models/gemini-flash-latest', supportedGenerationMethods: ['generateContent'] }] } })
+    const body = JSON.parse(req.postData())
+    const user = body.contents[0].parts[0].text
+    p.gemini.push(user)
+    const reply = (obj) => r.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify(obj) }] } }] } })
+    if (user.includes('Questions:')) {
+      const n = (user.match(/^#\d+ /gm) || []).length
+      return reply({ reviews: Array.from({ length: n }, (_, i) => ({ i, ok: true, best: 0, issue: '' })) })
+    }
+    const topics = [...user.matchAll(/^\[([a-z.]+)\]/gm)].map((m) => m[1])
+    const qs = topics.flatMap((t, k) => [0, 1].map((j) => ({ topic: t, stem: `Fake AI question ${k}-${j} about ${t}: which option is right?`, options: ['Right answer', 'Wrong one', 'Also wrong', 'Not this'], answer: 0, explain: 'Because the notes say so.', why: ['', 'No.', 'No.', 'No.'], tip: 'Pick the first.', difficulty: 2 })))
+    qs.push({ topic: topics[0], stem: 'A broken question with three options', options: ['a', 'b', 'c'], answer: 0, explain: 'x', why: [], tip: '', difficulty: 2 })
+    return reply({ questions: qs })
+  })
   return p
 }
 const text = (p) => p.evaluate(() => document.body.innerText)
@@ -112,13 +128,133 @@ await test('timed session: survives a reload, logs, moves today’s numbers', as
   await shot(p, '03-session')
   await p.getByRole('button', { name: 'Finish and log' }).click()
   await p.getByRole('button', { name: 'Log it' }).click()
-  await p.getByText('Logged 1 h 30 min · Principles').waitFor()
-  await shot(p, '04-logged')
-  await p.getByRole('button', { name: 'Done' }).click()
+  // Logging the study block moves on to the quiz.
+  await p.getByText(/Quiz · 1 of 15/i).waitFor()
+  await p.getByRole('button', { name: 'Close' }).click()
   const h = await text(p)
   expect(h.includes('1.5/135 h'), 'coursework not updated')
   expect(h.includes('1.5/3.5 h'), 'today not updated')
   expect(h.includes('Continue today’s session'), 'button should say continue')
+  noErrors(p)
+})
+
+/** Answers the rest of the current run of questions (option A each time), then stops. */
+async function answerAll(p, { exam = false } = {}) {
+  const label = await p.locator('.quiz .label').first().innerText()
+  const [, at, of] = label.match(/(\d+) of (\d+)/i)
+  for (let k = Number(at); k <= Number(of); k++) {
+    await p.locator('.quiz .label').filter({ hasText: new RegExp(`${k} of ${of}`, 'i') }).waitFor()
+    await p.getByRole('radio').first().click()
+    if (exam) { await p.getByRole('button', { name: /^(Next|Finish the exam)$/ }).click(); continue }
+    await p.getByRole('button', { name: 'Check' }).click()
+    await p.getByRole('button', { name: /^(Next question|Done)$/ }).click()
+  }
+}
+
+await test('daily session without a key: quiz, math, recap; weak topics appear; review the next day', async () => {
+  const p = await page()
+  await onboard(p)
+  await p.getByRole('button', { name: 'Start today’s session' }).click()
+  await p.getByRole('button', { name: 'Skip this step' }).click() // the study timer
+  await p.getByText(/Quiz · 1 of 15/i).waitFor()
+  expect((await text(p)).includes('Practice question'), 'questions must be labelled practice')
+  await p.getByRole('radio').nth(1).click()
+  await p.getByRole('button', { name: 'Not sure · tap to change' }).waitFor({ state: 'detached' }).catch(() => {})
+  await shot(p, '12-quiz')
+  await p.getByRole('button', { name: 'Check' }).click()
+  await p.getByRole('status').filter({ hasText: /Answer: |Right/ }).waitFor()
+  await shot(p, '13-feedback')
+  await p.getByRole('button', { name: 'Next question' }).click()
+  await answerAll(p)
+  await p.getByText(/Math warm-up · 1 of 5/i).waitFor()
+  await answerAll(p)
+  await p.getByText('Session done').waitFor()
+  const r = await text(p)
+  expect(/\d+\/15/.test(r) && /\d+\/5/.test(r), 'recap scores missing')
+  expect(/next action/i.test(r), 'recap needs one next action')
+  await shot(p, '14-recap')
+  await p.getByRole('button', { name: 'Done' }).click()
+  const h = await text(p)
+  expect(/20\/30 answers|\d+% likely/.test(h), 'home should show the state exam odds or evidence: ' + h.match(/State exam odds[^\n]*\n[^\n]*/)?.[0])
+  await p.getByRole('button', { name: 'Progress', exact: true }).click()
+  const pr = await text(p)
+  expect(pr.includes('Not enough data'), 'too few answers should say not enough data')
+  expect(pr.includes('Practice now'), 'weak topics should be listed')
+  await shot(p, '15-progress')
+  // Next day: the session starts with the weak-topic review.
+  await p.clock.setFixedTime(new Date('2026-12-02T08:00:00'))
+  await p.reload()
+  await p.getByRole('button', { name: 'Home', exact: true }).click()
+  await p.getByRole('button', { name: 'Start today’s session' }).click()
+  await p.getByText(/Weak-topic review · 1 of/i).waitFor()
+  noErrors(p)
+})
+
+await test('with a Gemini key: new questions are written, checked, and bad ones dropped', async () => {
+  const p = await page()
+  await onboard(p)
+  await p.goto(BASE + '#/settings/key')
+  await p.getByRole('textbox', { name: 'API key' }).fill('AIzaGOOD-test-key-0000')
+  await p.getByRole('button', { name: 'Save' }).click()
+  await p.getByText('Key checked and saved on this phone.').waitFor()
+  await p.getByRole('button', { name: 'Home', exact: true }).click()
+  await p.getByRole('button', { name: 'Start today’s session' }).click()
+  // While you study, the AI writes questions for the thinnest topics of your course; one fails the check.
+  await p.getByText(/Added \d+ new checked questions? \(1 failed the check\)/).waitFor({ timeout: 8000 })
+  expect(p.gemini.some((u) => u.includes('Topic notes')) && p.gemini.some((u) => u.includes('Questions:')), 'write and check calls expected')
+  await shot(p, '18-ai-added')
+  await p.getByRole('button', { name: 'Skip this step' }).click()
+  await p.getByText(/Quiz · 1 of 15/i).waitFor()
+  await answerAll(p)
+  await answerAll(p)
+  await p.getByText('Session done').waitFor()
+  // Practice a weak topic: AI-written questions are labelled.
+  await p.getByRole('button', { name: 'Done' }).click()
+  noErrors(p)
+})
+
+await test('timed mock exam from Progress, then practice a weak topic', async () => {
+  const p = await page()
+  await onboard(p)
+  await p.getByRole('button', { name: 'Settings', exact: true }).click()
+  await p.getByRole('button', { name: '25', exact: true }).click()
+  await p.getByRole('button', { name: 'Progress', exact: true }).click()
+  await p.getByRole('button', { name: /Mock exam \(25 q, timed\)/ }).click()
+  await p.getByText(/Mock exam · 1 of \d+/i).waitFor()
+  // The starter bank can't fill every category of a 25-question mock without an AI key: it says so.
+  const n = Number((await p.locator('.quiz .label').innerText()).match(/of (\d+)/i)[1])
+  expect(n >= 20 && n <= 25, 'mock size ' + n)
+  expect((await text(p)).includes(n < 25 ? 'Add an AI key' : 'Mock exam'), 'short mock should explain')
+  const timer = await p.getByRole('timer').innerText()
+  expect(timer.startsWith(String(Math.floor(n * 1.2 - 1))) || timer.startsWith(String(Math.floor(n * 1.2))), 'timer should be 1.2 min a question: ' + timer)
+  await shot(p, '16-mock')
+  await answerAll(p, { exam: true })
+  await p.getByText('Mock exam done').waitFor()
+  expect(/Score \d+%/.test(await text(p)), 'mock score missing')
+  await p.getByRole('button', { name: 'Done' }).click()
+  await p.getByRole('button', { name: 'Progress', exact: true }).click()
+  expect((await text(p)).includes('Mock exams:'), 'mock listed')
+  await p.getByRole('button', { name: 'Practice now' }).first().click()
+  await p.getByText(/Practice: .* · 1 of/i).waitFor()
+  await answerAll(p)
+  await p.getByText('Session done').waitFor()
+  noErrors(p)
+})
+
+await test('weekly review is due after a week and clears when done', async () => {
+  const p = await page()
+  await onboard(p)
+  expect(!(await text(p)).includes('Weekly review is due'), 'not due on day 1')
+  await p.clock.setFixedTime(new Date('2026-12-08T08:00:00'))
+  await p.reload()
+  await p.getByRole('button', { name: /Weekly review is due/ }).click()
+  await p.getByRole('dialog', { name: 'Weekly review' }).waitFor()
+  await p.waitForTimeout(400)
+  const t = await text(p)
+  expect(t.includes('Smallest catch-up') && /study days? behind/.test(t), 'review should show pace and a catch-up')
+  await shot(p, '17-weekly')
+  await p.getByRole('button', { name: /^Done/ }).click()
+  expect(!(await text(p)).includes('Weekly review is due'), 'banner should clear')
   noErrors(p)
 })
 

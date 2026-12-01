@@ -43,7 +43,7 @@ export function Start() {
 
   return (
     <main class="main">
-      <div class="brand"><Fleur size={26} /><h1 class="h1">Exam Coach</h1></div>
+      <div class="brand"><Fleur size={26} /><h1 class="h1">Realtor Sidekick</h1></div>
       <p class="muted">California salesperson license: 3 courses, the state exam, then Premier Realty. A few answers and your plan is ready.</p>
 
       <section class="section" aria-label="Enrollment">

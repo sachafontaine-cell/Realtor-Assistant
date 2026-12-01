@@ -10,7 +10,7 @@ import { AiError, checkKey, cleanKey, provider } from '../lib/ai'
 import { backupName, makeBackup, readBackup, restoreBackup } from '../lib/backup'
 import { checkForUpdate, updateNow } from '../lib/update'
 import { go, route } from '../lib/nav'
-import { Fleur, Icon, Spinner, Stepper } from '../ui'
+import { Fleur, Icon, Seg, Spinner, Stepper } from '../ui'
 
 const AI_STUDIO = 'https://aistudio.google.com/apikey'
 const CONSOLE = 'https://console.anthropic.com/settings/keys'
@@ -24,9 +24,10 @@ export function Settings() {
       <h1 class="h1">Settings</h1>
       <div class={`setstatus ${s.apiKey ? 'ok' : 'todo'}`} role="status">
         <b>{s.apiKey ? <><Icon.check />Ready</> : 'Optional for now'}</b>
-        <span>{s.apiKey ? 'Your AI key is set up on this phone.' : 'Add your free Gemini key below: quizzes use it from the next update.'}</span>
+        <span>{s.apiKey ? 'Your AI key is set up on this phone.' : 'Add your free Gemini key below for fresh, checked quiz questions.'}</span>
       </div>
       <StudyTime />
+      <QuizSettings />
       <KeySection />
       <BackupSection />
       <About />
@@ -99,6 +100,21 @@ function StudyTime() {
         </div>
       )}
       <p class="setnote">Saving moves the projected dates. Your locked plan stays as it is: update it from Plan → Update the plan.</p>
+    </section>
+  )
+}
+
+function QuizSettings() {
+  const s = settings.use()
+  return (
+    <section class="section" id="quiz" aria-label="Quizzes and readiness">
+      <span class="label">Quizzes and readiness</span>
+      <div class="setgroup">
+        <div class="setrow" style={{ flexWrap: 'wrap' }}><span class="grow"><b>Daily quiz</b></span><Seg label="Daily quiz size" value={s.quizSize} onChange={(v) => setSettings({ quizSize: v })} options={[[10, '10'], [15, '15'], [20, '20']]} /></div>
+        <div class="setrow" style={{ flexWrap: 'wrap' }}><span class="grow"><b>Mock exam</b><br /><span class="muted">Timed at the state exam’s pace (1.2 min a question)</span></span><Seg label="Mock exam size" value={s.mockSize} onChange={(v) => setSettings({ mockSize: v })} options={[[25, '25'], [50, '50'], [100, '100'], [150, '150']]} /></div>
+        <div class="setrow"><span class="grow"><b>Book the exam at</b><br /><span class="muted">Expected score; the legal pass is 70%</span></span><Stepper label="booking threshold" value={s.readyTarget} min={70} max={95} step={5} fmt={(v) => `${v}%`} onChange={(v) => setSettings({ readyTarget: v })} /></div>
+      </div>
+      <p class="setnote">Without an AI key, quizzes use the built-in bank (35 questions) and the math warm-up; with one, new checked questions are added as you go.</p>
     </section>
   )
 }
@@ -204,7 +220,7 @@ function About() {
   useEffect(() => { void checkForUpdate() }, [])
   return (
     <button class="ver press" onClick={async () => { setSt('Checking…'); setSt((await updateNow()) === 'latest' ? 'Up to date' : 'Updating…') }}>
-      <Fleur size={18} /> Exam Coach {__VERSION__} · {st || 'Check for updates'}
+      <Fleur size={18} /> Realtor Sidekick {__VERSION__} · {st || 'Check for updates'}
     </button>
   )
 }

@@ -1,4 +1,4 @@
-/* Exam Coach. Same family as the other Fontaine apps: serif titles, navy and gold, cream paper.
+/* Realtor Sidekick. Same family as the other Fontaine apps: serif titles, navy and gold, cream paper.
    Calm by design: white cards, navy for the main button, gold for progress, status colors only
    in small chips. Light by day, dark when the phone is in dark mode. */
 @font-face {
@@ -60,7 +60,7 @@ svg { width: 22px; height: 22px; flex-shrink: 0; }
 .between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .tcenter { text-align: center; }
 
-.tabbar { height: calc(var(--tabbar) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border-top: 1px solid var(--border); flex-shrink: 0; }
+.tabbar { height: calc(var(--tabbar) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid var(--border); flex-shrink: 0; }
 .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 13px; color: var(--muted); font-weight: 600; }
 .tab.on { color: var(--text); font-weight: 700; }
 
@@ -220,3 +220,51 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .preview.worse { background: var(--amber-bg); color: var(--amber); }
 .preview b { font-size: 17px; }
 .wrapline { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Session steps */
+.steps-bar { flex: 1; display: flex; justify-content: center; gap: 2px; flex-wrap: wrap; }
+.steps-bar span { font-size: 12.5px; font-weight: 700; color: var(--muted); padding: 4px 8px; border-radius: 12px; }
+.steps-bar span.on { background: var(--primary); color: var(--on-primary); }
+.steps-bar span.past { color: var(--success); }
+.gen { display: flex; align-items: center; gap: 8px; color: var(--muted); padding: 6px 10px; border-radius: 10px; background: var(--tile); }
+.gen .spinner { width: 16px; height: 16px; }
+
+/* Quiz */
+.stem { font-size: 18px; line-height: 1.4; }
+.options { display: flex; flex-direction: column; gap: 8px; }
+.opt { display: flex; align-items: center; gap: 12px; min-height: 56px; padding: 10px 12px; border-radius: 14px; border: 1.5px solid var(--border); background: var(--surface); text-align: left; width: 100%; font-size: 16px; }
+.opt .letter { width: 28px; height: 28px; border-radius: 14px; background: var(--tile); display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; flex-shrink: 0; }
+.opt.on { border: 2px solid var(--primary); }
+.opt.on .letter { background: var(--primary); color: var(--on-primary); }
+.opt.right { border: 2px solid var(--success); background: var(--success-bg); color: var(--success); }
+.opt.wrong { border: 2px solid var(--danger); background: var(--red-bg); color: var(--red); }
+.opt.dim { opacity: .55; }
+.opt:disabled { cursor: default; }
+.pill.on-gold { background: var(--gold-bg); color: var(--gold-text); border-color: var(--gold); }
+.verdict { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border-radius: 14px; font-size: 15px; }
+.verdict b { display: inline-flex; align-items: center; gap: 6px; font-size: 17px; }
+.verdict.ok { background: var(--success-bg); color: var(--success); }
+.verdict.no { background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--danger); }
+.verdict .tip { font-weight: 700; color: var(--gold-text); }
+
+/* Progress */
+.odds { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.odds:last-of-type { border-bottom: 0; }
+.oddsval { display: flex; flex-direction: column; align-items: flex-end; }
+.oddsval b { font-size: 24px; line-height: 1.1; }
+.setstatus span { font-size: 14px; }
+.catrow { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 10px 12px 10px 14px; border-bottom: 1px solid var(--line); }
+.catrow:last-child { border-bottom: 0; }
+.catrow .bar, .catrow > span:last-child { grid-column: 1 / -1; }
+.weak { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; border-bottom: 1px solid var(--line); }
+.weak:last-child { border-bottom: 0; }
+.dots5 { display: inline-flex; gap: 3px; vertical-align: middle; }
+.dots5 i { width: 9px; height: 9px; border-radius: 5px; }
+.dots5 i.y { background: var(--success); }
+.dots5 i.n { background: var(--danger); }
+
+/* Recap */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(70px, 1fr)); gap: 8px; }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+.stat b { font-size: 22px; line-height: 1.1; }
+.stat span { font-size: 12px; color: var(--muted); font-weight: 600; }

@@ -3,7 +3,8 @@ import { createStore, uid } from './store'
 import { del, put, readAll } from './db'
 import { dayKey, type Day } from './days'
 import { defaultFacts } from './facts'
-import { defaultCourses, defaultProfile, defaultSettings, type AdminId, type AdminRec, type CourseId, type CourseRec, type Fact, type FactKey, type LogRec, type PlanVersion, type Profile, type Settings, type TimerState, type Track } from './model'
+import { defaultCourses, defaultProfile, defaultSettings, type AdminId, type AdminRec, type Attempt, type CourseId, type CourseRec, type Fact, type FactKey, type LogRec, type PlanVersion, type Profile, type Question, type SessionRec, type Settings, type TimerState, type Track } from './model'
+import { SEED } from './seed'
 import type { State } from './plan'
 
 export const settings = createStore<Settings>(defaultSettings())
@@ -14,6 +15,12 @@ export const facts = createStore<Record<FactKey, Fact>>(defaultFacts())
 export const timer = createStore<TimerState | null>(null)
 export const logs = createStore<LogRec[]>([])
 export const plans = createStore<PlanVersion[]>([])
+/** Questions written by the AI (the starter bank is in seed.ts). */
+export const questions = createStore<Record<string, Question>>({})
+export const attempts = createStore<Attempt[]>([])
+export const sessions = createStore<Record<string, SessionRec>>({})
+/** Every question available: the starter bank plus the AI's. */
+export const bank = () => [...SEED, ...Object.values(questions.get())]
 
 export const loaded = createStore(false)
 
@@ -27,7 +34,7 @@ if (typeof setInterval === 'function' && typeof document !== 'undefined') {
 
 /** Reads everything from the phone once, at start (a few milliseconds). */
 export async function load() {
-  const [kv, ls, ps] = await Promise.all([readAll<unknown>('kv'), readAll<LogRec>('logs'), readAll<PlanVersion>('plans')])
+  const [kv, ls, ps, qs, as, ss] = await Promise.all([readAll<unknown>('kv'), readAll<LogRec>('logs'), readAll<PlanVersion>('plans'), readAll<Question>('questions'), readAll<Attempt>('attempts'), readAll<SessionRec>('sessions')])
   const k = Object.fromEntries(kv)
   settings.set({ ...defaultSettings(), ...(k.settings as Partial<Settings> | undefined) })
   profile.set({ ...defaultProfile(), ...(k.profile as Partial<Profile> | undefined) })
@@ -38,6 +45,9 @@ export async function load() {
   timer.set((k.timer as TimerState | null | undefined) ?? null)
   logs.set(ls.map(([, l]) => l).sort((a, b) => a.at - b.at))
   plans.set(ps.map(([, p]) => p).sort((a, b) => a.n - b.n))
+  questions.set(Object.fromEntries(qs))
+  attempts.set(as.map(([, a]) => a).sort((a, b) => a.at - b.at))
+  sessions.set(Object.fromEntries(ss))
   loaded.set(true)
 }
 
@@ -97,4 +107,19 @@ export function savePlan(p: PlanVersion) {
   for (const x of old) put('plans', x.id, x)
   plans.set([...old, p])
   put('plans', p.id, p)
+}
+
+export function saveQuestions(list: Question[]) {
+  if (!list.length) return
+  const next = { ...questions.get() }
+  for (const q of list) { next[q.id] = q; put('questions', q.id, q) }
+  questions.set(next)
+}
+export function addAttempt(a: Attempt) {
+  attempts.set([...attempts.get(), a])
+  put('attempts', a.id, a)
+}
+export function saveSession(s: SessionRec) {
+  sessions.set({ ...sessions.get(), [s.id]: s })
+  put('sessions', s.id, s)
 }
