@@ -5,7 +5,7 @@ import { dayKey, type Day } from './days'
 import { defaultFacts } from './facts'
 import { defaultCourses, defaultProfile, defaultSettings, type AdminId, type AdminRec, type Attempt, type CourseId, type CourseRec, type Fact, type FactKey, type LogRec, type PlanVersion, type Profile, type Question, type SessionRec, type Settings, type Track } from './model'
 import { SEED } from './seed'
-import { chapterCount, perChapter } from './chapters'
+import { chapterCount, minutesThrough } from './chapters'
 import type { State } from './plan'
 
 export const settings = createStore<Settings>(defaultSettings())
@@ -141,15 +141,14 @@ export function saveSession(s: SessionRec) {
 export function setChaptersDone(id: CourseId, k: number) {
   const c = courses.get()[id]
   const courseMin = facts.get()['course.hours'].value * 60
-  const per = perChapter(c, courseMin)
-  const target = Math.max(0, Math.min(chapterCount(c), k)) * per
+  const target = minutesThrough(c, Math.max(0, Math.min(chapterCount(c), k)), courseMin)
   const have = logs.get().filter((l) => l.track === id).reduce((s, l) => s + l.minutes, 0)
   let diff = Math.round(target - have)
   if (Math.abs(diff) < 1) return
   if (diff > 0) { addLog(today.get(), diff, id, 'chapter'); return }
   for (const l of [...logs.get()].reverse()) {
     if (diff >= 0) break
-    if (l.track !== id || l.how !== 'chapter' || l.minutes > -diff + 0.5) continue
+    if (l.track !== id || l.how !== 'chapter' || l.minutes > -diff + 1) continue
     removeLog(l.id)
     diff += l.minutes
   }

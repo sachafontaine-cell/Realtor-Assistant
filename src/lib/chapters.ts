@@ -1,25 +1,62 @@
-// Coursework is tracked in chapters, not minutes: mark a chapter done and the plan counts its
-// share of the course's 45 hours. Each day's target is the chapter to reach to stay on the plan.
+// Coursework is tracked in chapters, not minutes: tick a chapter and the plan counts its share
+// of the course's 45 hours. With the textbook's outline, a chapter's share follows its page
+// count; otherwise chapters count equally. Each day's target is the chapter to reach.
 import type { Block } from './schedule'
 import type { CourseId, CourseRec, LogRec } from './model'
+import { OUTLINES } from './outlines'
 
-/** Until the real chapter list is entered (Plan → Courses), a course counts as this many chapters. */
+/** Until a chapter list is known, a course counts as this many equal chapters. */
 export const DEFAULT_CHAPTERS = 15
 
-export const chapterCount = (c: CourseRec) => c.chapters?.length || c.chapterCount || DEFAULT_CHAPTERS
-export const perChapter = (c: CourseRec, courseMin: number) => courseMin / chapterCount(c)
+/** Chapter titles: the ones you typed, else the textbook's, else none. */
+export const chapterTitles = (c: CourseRec): string[] | undefined => c.chapters?.length ? c.chapters : OUTLINES[c.id]?.chapters.map(([t]) => t)
+
+/** Each chapter's share of the course (sums to 1). */
+export function chapterWeights(c: CourseRec): number[] {
+  const o = OUTLINES[c.id]
+  if (!c.chapters?.length && o) {
+    const pages = o.chapters.map(([, p], i) => (o.chapters[i + 1]?.[1] ?? o.end) - p)
+    const total = pages.reduce((a, b) => a + b, 0)
+    return pages.map((p) => p / total)
+  }
+  const n = c.chapters?.length || c.chapterCount || DEFAULT_CHAPTERS
+  return Array.from({ length: n }, () => 1 / n)
+}
+export const chapterCount = (c: CourseRec) => chapterWeights(c).length
+/** Course minutes up to the end of chapter k. */
+export function minutesThrough(c: CourseRec, k: number, courseMin: number): number {
+  const w = chapterWeights(c)
+  let s = 0
+  for (let i = 0; i < Math.min(k, w.length); i++) s += w[i]
+  return s * courseMin
+}
 const minutesFor = (logs: LogRec[], id: CourseId) => logs.filter((l) => l.track === id).reduce((s, l) => s + l.minutes, 0)
+
+/** Where `minutes` of work lands, in chapters (2.5 = halfway through chapter 3). */
+function position(c: CourseRec, minutes: number, courseMin: number): number {
+  const w = chapterWeights(c)
+  let left = minutes / courseMin
+  for (let i = 0; i < w.length; i++) {
+    if (left < w[i] - 1e-9) return i + Math.max(0, left) / w[i]
+    left -= w[i]
+  }
+  return w.length
+}
 
 /** Chapters finished in a course (all of them once its final is passed). */
 export function chaptersDone(logs: LogRec[], c: CourseRec, courseMin: number): number {
-  const n = chapterCount(c)
-  if (c.final === 'passed') return n
-  return Math.max(0, Math.min(n, Math.floor(minutesFor(logs, c.id) / perChapter(c, courseMin) + 1e-6)))
+  if (c.final === 'passed') return chapterCount(c)
+  return Math.floor(position(c, minutesFor(logs, c.id) + 0.5, courseMin) + 1e-9)
 }
 
-export const chapterLabel = (c: CourseRec, i: number) => (c.chapters?.[i - 1] ? `Ch. ${i}: ${c.chapters[i - 1]}` : `Chapter ${i}`)
-/** The same, inside a sentence: "chapter 4: Agency". */
-const inline = (c: CourseRec, i: number) => (c.chapters?.[i - 1] ? `chapter ${i}: ${c.chapters[i - 1]}` : `chapter ${i}`)
+const page = (c: CourseRec, i: number) => (!c.chapters?.length ? OUTLINES[c.id]?.chapters[i - 1]?.[1] : undefined)
+export const chapterLabel = (c: CourseRec, i: number) => {
+  const t = chapterTitles(c)?.[i - 1]
+  const p = page(c, i)
+  return t ? `Ch. ${i}: ${t}${p ? ` (p. ${p})` : ''}` : `Chapter ${i}`
+}
+/** The same, inside a sentence: "chapter 4: Conflict of interest". */
+const inline = (c: CourseRec, i: number) => { const t = chapterTitles(c)?.[i - 1]; return t ? `chapter ${i}: ${t}` : `chapter ${i}` }
 
 export interface Target {
   course: CourseId
@@ -36,14 +73,12 @@ export function targets(blocks: Block[], courses: Record<CourseId, CourseRec>, l
   for (const b of blocks) {
     if (b.track === 'final' || b.track === 'prep') continue
     const c = courses[b.track]
-    const per = perChapter(c, courseMin)
-    const n = chapterCount(c)
-    out.push({ course: c.id, done: chaptersDone(logs, c, courseMin), to: Math.min(n, (minutesFor(logs, c.id) + b.minutes) / per), n })
+    out.push({ course: c.id, done: chaptersDone(logs, c, courseMin), to: Math.min(chapterCount(c), position(c, minutesFor(logs, c.id) + b.minutes, courseMin)), n: chapterCount(c) })
   }
   return out
 }
 
-/** "Finish chapter 4 and start chapter 5", "Read about half of chapter 3". */
+/** "Finish chapter 4: Conflict of interest", "Finish chapters 3–8, then start chapter 9". */
 export function targetText(t: Target, c: CourseRec): string {
   const whole = Math.floor(t.to + 1e-6)
   const frac = t.to - whole

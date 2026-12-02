@@ -25,7 +25,16 @@ export const COURSE_WEIGHTS: Record<CourseId, Partial<Record<CatId, number>>> = 
   legal: { contracts: 30, agency: 20, practice: 20, own: 15, transfer: 15 },
 }
 
-export interface Topic { id: string; cat: CatId; name: string; note: string }
+export interface Topic {
+  id: string
+  cat: CatId
+  name: string
+  note: string
+  /** The chapter of your Real Estate Principles textbook that covers it. */
+  ch?: number
+  /** Law that changed after the textbook's October 2019 cutoff. */
+  since?: string
+}
 
 export const TOPICS: Topic[] = [
   // Ownership and land use
@@ -99,6 +108,34 @@ export const TOPICS: Topic[] = [
   { id: 'math.area', cat: 'own', name: 'Math: area and acres', note: '1 acre = 43,560 sq ft; a section = 640 acres = 1 square mile; triangle = ½ × base × height.' },
   { id: 'math.net', cat: 'value', name: 'Math: net to seller and profit', note: 'Price = (net + costs) ÷ (1 − commission rate); profit % = (sale − cost) ÷ cost.' },
 ]
+
+// Where each topic is in your Real Estate Principles textbook (from its own exam-outline map
+// and chapter titles). Math topics are all in chapter 86.
+const PRINCIPLES_CH: Record<string, number> = {
+  'own.estates': 33, 'own.title': 49, 'own.fixtures': 32, 'own.encumbrances': 40, 'own.liens': 65, 'own.homestead': 53,
+  'own.landuse': 31, 'own.water': 36, 'own.environment': 16,
+  'agency.creation': 2, 'agency.duties': 2, 'agency.disclosure': 3, 'agency.dual': 5, 'agency.buyerrep': 25,
+  'agency.termination': 24, 'agency.commission': 24, 'agency.supervision': 1,
+  'value.approaches': 29, 'value.depreciation': 29, 'value.principles': 29, 'value.adjustments': 29, 'value.income': 29, 'value.market': 29,
+  'finance.trustdeeds': 65, 'finance.foreclosure': 69, 'finance.loantypes': 54, 'finance.points': 60, 'finance.laws': 54,
+  'finance.secondary': 54, 'finance.clauses': 67,
+  'transfer.deeds': 47, 'transfer.recording': 48, 'transfer.escrow': 30, 'transfer.title': 52, 'transfer.taxes': 72,
+  'practice.tds': 15, 'practice.nhd': 17, 'practice.disclosures': 18, 'practice.trust': 6, 'practice.fairhousing': 7,
+  'practice.advertising': 12, 'practice.license': 1, 'practice.landlord': 78, 'practice.ethics': 14,
+  'contracts.elements': 27, 'contracts.frauds': 24, 'contracts.offers': 27, 'contracts.listings': 24, 'contracts.rpa': 27,
+  'contracts.remedies': 27, 'contracts.leases': 75,
+}
+const SINCE_2019: Record<string, string> = {
+  'own.prop19': 'Prop 19 took effect in 2021, after your textbook: its over-55 and parent-child rules in the book are out of date.',
+  'own.homestead': 'The homestead amounts changed in 2021 ($300,000 to $600,000); your textbook’s figures are older.',
+  'agency.buyerrep': 'Required written buyer agreements (AB 2992, 2025) and the 2024 NAR settlement came after your textbook.',
+  'practice.landlord': 'The one-month deposit cap (July 2024) and the statewide rent cap (2020) came after your textbook’s October 2019 cutoff.',
+  'practice.license': 'Implicit-bias and fair-housing course requirements came after your textbook.',
+}
+for (const t of TOPICS) {
+  t.ch = t.id.startsWith('math.') ? 86 : PRINCIPLES_CH[t.id]
+  t.since = SINCE_2019[t.id]
+}
 
 export const topic = (id: string) => TOPICS.find((t) => t.id === id)
 export const topicsIn = (c: CatId) => TOPICS.filter((t) => t.cat === c)

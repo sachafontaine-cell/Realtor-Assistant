@@ -5,7 +5,7 @@ import { addDays, diffDays, fmtDay, hrs } from '../lib/days'
 import { whySetBy } from '../lib/schedule'
 import { COURSES, type CourseId } from '../lib/model'
 import { makePlan, projectState } from '../lib/plan'
-import { DEFAULT_CHAPTERS } from '../lib/chapters'
+import { chapterCount, minutesThrough } from '../lib/chapters'
 import { go } from '../lib/nav'
 import { uid } from '../lib/store'
 import { Fleur, Seg, Stepper, Switch } from '../ui'
@@ -26,14 +26,14 @@ export function Start() {
   const enrollDay = enrolled === 'yes' ? enrolledOn : t
   // Preview with the answers so far (nothing is saved until "Lock my plan").
   const draft = { ...state(), startDay: t, settings: { ...s, week, prepHours: prep }, courses: Object.fromEntries(COURSES.map((c) => [c.id, { ...courses.get()[c.id], enrolledOn: enrollDay }])) as ReturnType<typeof state>['courses'],
-    logs: enrolled === 'yes' ? COURSES.filter((c) => done[c.id] > 0).map((c) => ({ id: c.id, day: addDays(t, -1), at: 0, minutes: (done[c.id] * courseMin) / DEFAULT_CHAPTERS, track: c.id, how: 'before' as const })) : [] }
+    logs: enrolled === 'yes' ? COURSES.filter((c) => done[c.id] > 0).map((c) => ({ id: c.id, day: addDays(t, -1), at: 0, minutes: minutesThrough(courses.get()[c.id], done[c.id], courseMin), track: c.id, how: 'before' as const })) : [] }
   const p = projectState(draft, t)
 
   const lock = () => {
     if (!p.ok) return
     setSettings({ week, prepHours: prep })
     for (const c of COURSES) setCourse(c.id, { enrolledOn: enrolled === 'yes' ? enrolledOn : undefined })
-    if (enrolled === 'yes') for (const c of COURSES) if (done[c.id] > 0) addLog(addDays(t, -1), (done[c.id] * courseMin) / DEFAULT_CHAPTERS, c.id, 'before')
+    if (enrolled === 'yes') for (const c of COURSES) if (done[c.id] > 0) addLog(addDays(t, -1), minutesThrough(courses.get()[c.id], done[c.id], courseMin), c.id, 'before')
     if (liveScan) setAdmin('livescan', { status: 'done', on: t })
     setProfile({ startDay: t })
     const now = projectState(state(), t)
@@ -66,7 +66,7 @@ export function Start() {
           <div class="setgroup">
             {COURSES.map((c) => (
               <div class="setrow"><span class="grow"><b>{c.short}</b></span>
-                <Stepper label={`${c.short} chapters done`} value={done[c.id]} max={DEFAULT_CHAPTERS} onChange={(v) => setDone({ ...done, [c.id]: v })} />
+                <Stepper label={`${c.short} chapters done`} value={done[c.id]} max={chapterCount(courses.get()[c.id])} onChange={(v) => setDone({ ...done, [c.id]: v })} />
               </div>
             ))}
           </div>

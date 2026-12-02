@@ -24,6 +24,9 @@ describe('content', () => {
     }
     for (const c of CATEGORIES) expect(SEED.filter((q) => q.cat === c.id).length).toBeGreaterThanOrEqual(5)
     expect(new Set(TOPICS.map((t) => t.id)).size).toBe(TOPICS.length)
+    // Every textbook reference points at a real chapter.
+    for (const t of TOPICS) if (t.ch) expect(t.ch).toBeGreaterThanOrEqual(1), expect(t.ch).toBeLessThanOrEqual(86)
+    expect(TOPICS.filter((t) => t.ch).length).toBeGreaterThan(45)
   })
 })
 

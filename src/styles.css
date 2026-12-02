@@ -310,3 +310,4 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
   html, body, #app, .shell, .main { height: auto !important; overflow: visible !important; background: #fff !important; color: #000 !important; }
   .card, .setgroup { break-inside: avoid; border-color: #ccc !important; background: #fff !important; }
 }
+.newer { padding: 10px 12px; border-radius: 12px; background: var(--gold-bg); color: var(--gold-text); font-size: 14px; }

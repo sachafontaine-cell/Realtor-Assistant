@@ -53,7 +53,7 @@ Open the link above in **Chrome** → ⋮ → **Install app**, then answer the o
 - **Ready to book**: the legal pass (70%) and your booking threshold (80% by default) are separate. The checklist: expected score, no category under 70%, high-priority weak topics under control, last 2 timed mocks above the threshold, 10+ answers in every category.
 - **Mock exam**: official category weights, timed at the state exam's pace (1.2 minutes a question), no feedback until the end.
 - **Weekly review** (Home reminds you after 7 days): hours this week vs plan, pace, the **smallest catch-up** ("add 30 min on each of your next 5 study days"), odds now vs a week ago, weak topics new/cleared, exam date vs plan, next licensing step. When the gap is large it offers a new plan version (approval needed).
-- **Review this topic**: after a miss or a guess (and from any weak topic), one screen with the facts that matter for that topic, and *Practice 5 questions*.
+- **Review this topic**: after a miss or a guess (and from any weak topic), one screen with the facts that matter for that topic, the chapter and page in your Principles textbook, a flag when the law changed after the book’s 2019 cutoff, and *Practice 5 questions*.
 - **Cram sheet** (Progress, and on Home in the last 10 days): your weakest topics first, then the must-know numbers, formulas, memory aids and exam-day rules. Print or save as PDF.
 - **AI questions** (with a key): written from the topic notes, then **checked by a second AI call** (supported by the notes, exactly one best answer, consistent, California-correct). Only questions that pass both are kept and reused.
 
