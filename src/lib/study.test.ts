@@ -31,6 +31,20 @@ describe('content', () => {
   })
 })
 
+describe('DRE exam style', () => {
+  it('every starter question reads like DRE’s samples', () => {
+    for (const q of SEED) {
+      expect(/[:?]$/.test(q.stem), q.stem).toBe(true)
+      for (const o of q.options) {
+        expect(o.endsWith('.'), o).toBe(true)
+        expect(/all of the above|none of the above/i.test(o)).toBe(false)
+      }
+      // A colon stem is completed by each option, so options start in lower case (or a number).
+      if (q.stem.endsWith(':')) for (const o of q.options) expect(/^([a-z$0-9]|[A-Z](?=[A-Z\s’'-])|Cal-Vet)/.test(o), o).toBe(true) // capitals only for names: B, FHA, CLTA
+    }
+  })
+})
+
 describe('math warm-up', () => {
   it('makes four distinct options with the right one marked, for many seeds', () => {
     for (const k of MATH_KINDS) for (let s = 1; s < 60; s++) {
@@ -43,9 +57,9 @@ describe('math warm-up', () => {
   it('computes known answers', () => {
     // Cap rate: value = NOI / rate.
     const q = mathQuestion('cap', 7)
-    const noi = Number(q.stem.match(/\$([\d,]+) a year/)![1].replace(/,/g, ''))
-    const rate = Number(q.stem.match(/([\d.]+)% cap rate/)![1])
-    expect(q.options[q.answer]).toBe('$' + Math.round(noi / (rate / 100)).toLocaleString('en-US'))
+    const noi = Number(q.stem.match(/income of \$([\d,]+)/)![1].replace(/,/g, ''))
+    const rate = Number(q.stem.match(/rate of ([\d.]+)%/)![1])
+    expect(q.options[q.answer]).toBe('$' + Math.round(noi / (rate / 100)).toLocaleString('en-US') + '.')
   })
   it('is repeatable and puts weak calculation types first', () => {
     expect(mathSet(5).map((q) => q.id)).toEqual(mathSet(5).map((q) => q.id))

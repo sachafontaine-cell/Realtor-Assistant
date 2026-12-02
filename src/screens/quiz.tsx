@@ -61,7 +61,7 @@ export function QuizRunner({ questions, mode, session, timed, endsAt, onDone, ti
             const state = !checked ? (pick === k ? ' on' : '') : k === q.answer ? ' right' : k === pick ? ' wrong' : ' dim'
             return (
               <button class={`opt press${state}`} role="radio" aria-checked={pick === k} disabled={checked} onClick={() => setPick(k)}>
-                <span class="letter">{'ABCD'[k]}</span><span class="grow">{o}</span>
+                <span class="letter">{'abcd'[k]}</span><span class="grow">{o}</span>
                 {checked && k === q.answer && <Icon.check />}
               </button>
             )
@@ -80,8 +80,8 @@ export function QuizRunner({ questions, mode, session, timed, endsAt, onDone, ti
             <div class="verdict ok"><b><Icon.check />Right{sure ? '' : ', but you guessed'}</b>{sure ? (q.tip ? <span>{q.tip}</span> : null) : <span>{q.explain}</span>}{!sure && q.tip && <span class="tip">{q.tip}</span>}</div>
           ) : (
             <div class="verdict no">
-              <b>Answer: {'ABCD'[q.answer]}. {q.options[q.answer]}</b>
-              {pick != null && q.why?.[pick] && <span><i>Why not {'ABCD'[pick]}:</i> {q.why[pick]}</span>}
+              <b>Answer: ({'abcd'[q.answer]}) {q.options[q.answer]}</b>
+              {pick != null && q.why?.[pick] && <span><i>Why not ({'abcd'[pick]}):</i> {q.why[pick]}</span>}
               <span>{q.explain}</span>
               {q.tip && <span class="tip">{q.tip}</span>}
             </div>

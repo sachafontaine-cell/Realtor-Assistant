@@ -5,6 +5,7 @@ import { dayKey, type Day } from './days'
 import { defaultFacts } from './facts'
 import { defaultCourses, defaultProfile, defaultSettings, type AdminId, type AdminRec, type Attempt, type CourseId, type CourseRec, type Fact, type FactKey, type LogRec, type PlanVersion, type Profile, type Question, type SessionRec, type Settings, type Track } from './model'
 import { SEED } from './seed'
+import { STYLE } from './questions'
 import { chapterCount, minutesThrough } from './chapters'
 import type { State } from './plan'
 
@@ -19,8 +20,8 @@ export const plans = createStore<PlanVersion[]>([])
 export const questions = createStore<Record<string, Question>>({})
 export const attempts = createStore<Attempt[]>([])
 export const sessions = createStore<Record<string, SessionRec>>({})
-/** Every question available: the starter bank plus the AI's. */
-export const bank = () => [...SEED, ...Object.values(questions.get())]
+/** Every question available: the starter bank plus the AI's (only those in the current exam style). */
+export const bank = () => [...SEED, ...Object.values(questions.get()).filter((q) => (q.style ?? 1) >= STYLE)]
 
 export const loaded = createStore(false)
 

@@ -126,6 +126,8 @@ export interface Question {
   source: 'seed' | 'ai' | 'math'
   /** The AI that wrote it (and checked it). */
   model?: string
+  /** Question style version: 2 = DRE exam style (Dec 2026). Older AI questions are retired. */
+  style?: number
   at: number
 }
 

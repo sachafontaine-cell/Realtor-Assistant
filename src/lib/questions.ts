@@ -6,14 +6,24 @@ import { topic, type CatId } from './content'
 import type { Question } from './model'
 import { uid } from './store'
 
-const WRITE = `You write practice questions for the California DRE real estate salesperson exam.
-Rules:
-- Use only the facts in the topic notes you are given. Don't test anything the notes don't support.
-- Exactly one option is clearly best; the other three are plausible but wrong (common confusions).
-- Prefer short scenarios ("A seller…", "An agent…") over bare definitions. No trivia.
-- California law where it differs from other states.
-- Four options, each a short phrase. Don't use "all of the above" or "none of the above".
-- Write original questions; never reproduce questions from any published exam or course.
+/** Bump when the writing style changes: older AI questions stop being asked. */
+export const STYLE = 2
+
+const WRITE = `You write practice questions for the California DRE real estate salesperson examination. They must read exactly like the real exam.
+
+DRE house style (from the official sample questions, DRE form RE 425):
+- Most stems are an incomplete sentence that ends with a colon, completed by each option: "In a deed of trust, the borrower is referred to as the:" with options "beneficiary." "trustee." "trustor." "mortgagee."
+- Other stems are direct questions: "Which of the following is NOT required for a deed to be valid?"
+- When the stem ends with a colon, each option starts in lower case and ends with a period, and reads as a grammatical completion of the stem.
+- Formal, precise legal and industry vocabulary (trustor, beneficiary, grantee, fiduciary, constructive notice, chattel real, freehold), the way statutes and DRE write. No chatty words and no names of people: use roles ("a broker", "the seller", "a licensee") or letters (A and B).
+- Four options of similar length and grammatical form. Wrong options are plausible: real terms, real numbers, common confusions. Never "all of the above", "none of the above", "both a and b", or joke answers.
+- Mix: about half straight knowledge (rules, numbers, definitions), half short applied situations ("A broker who receives...", "When a buyer..."). About a third should be hard: the fine distinctions DRE likes to test (void vs voidable, CLTA vs ALTA, insured vs guaranteed, appurtenant vs in gross).
+- Occasionally use NOT or EXCEPT in capitals, as DRE does.
+
+Content rules:
+- Use only the facts in the topic notes you are given; California law where it differs from other states. Don't test anything the notes don't support.
+- Exactly one option is clearly correct.
+- Write original questions; never reproduce questions from any published exam, textbook or course.
 - "explain": two or three plain sentences on why the answer is right.
 - "why": for each option, one short reason it is wrong (empty string for the right one).
 - "tip": one memorable distinction or example, under 12 words.
@@ -24,6 +34,7 @@ For each question, decide:
 - Is the marked answer supported by the notes and correct under California law?
 - Is there exactly one best answer (no other option also defensible)?
 - Is it internally consistent and clearly worded?
+- Does it read like a DRE exam question (formal wording; a colon stem completed by every option, or a direct question; four plausible options of similar form; no "all/none of the above")? If not, set ok to false.
 Answer for every question by its index. "best" is the index (0-3) of the option you think is best.`
 
 const writeSchema = {
@@ -63,11 +74,11 @@ export function parseQuestion(x: unknown, allowed: string[]): Omit<Question, 'id
   if (new Set((opts as string[]).map((o) => o.trim().toLowerCase())).size !== 4) return null
   if (!Number.isInteger(q.answer) || (q.answer as number) < 0 || (q.answer as number) > 3) return null
   if (!str(q.explain, 10)) return null
-  if ((opts as string[]).some((o) => /all of the above|none of the above/i.test(o))) return null
+  if ((opts as string[]).some((o) => /all of the above|none of the above|both \(?a\)?\.? and/i.test(o))) return null
   const why = Array.isArray(q.why) && q.why.length === 4 && q.why.every((w) => typeof w === 'string') ? (q.why as string[]) : undefined
   const d = Number(q.difficulty)
   return {
-    topic: t, cat: topic(t)!.cat as CatId, stem: (q.stem as string).trim(), options: (opts as string[]).map((o) => o.trim()), answer: q.answer as number,
+    topic: t, cat: topic(t)!.cat as CatId, stem: (q.stem as string).trim(), options: (opts as string[]).map((o) => { const x = o.trim(); return /[.?!]$/.test(x) ? x : x + '.' }), answer: q.answer as number,
     explain: (q.explain as string).trim(), why, tip: str(q.tip, 1, 160) ? (q.tip as string).trim() : undefined, difficulty: d === 1 || d === 3 ? d : 2,
   }
 }
@@ -88,6 +99,6 @@ export async function generate(topics: string[], count = 6): Promise<GenResult> 
   const reviews = Array.isArray((c.data as { reviews?: unknown[] })?.reviews) ? (c.data as { reviews: { i: number; ok: boolean; best: number }[] }).reviews : []
   const now = Date.now()
   const kept = parsed.filter((q, i) => reviews.some((r) => r.i === i && r.ok === true && r.best === q.answer))
-    .map((q) => ({ ...q, id: `ai-${uid()}`, at: now, source: 'ai' as const, model: w.model }))
+    .map((q) => ({ ...q, id: `ai-${uid()}`, at: now, source: 'ai' as const, model: w.model, style: STYLE }))
   return { kept, rejected: raw.length - kept.length }
 }
