@@ -20,7 +20,7 @@ export interface Step {
 
 export const STEPS: Step[] = [
   { id: 'enroll', title: 'Enroll in the 3 courses', deps: [], auto: true, factKeys: ['course.minDays'],
-    action: 'Buy the Easy2Pass salesperson package (Principles, Practice, Finance) and start all three the same day: each course’s minimum-days clock starts at enrollment.',
+    action: 'Buy the Easy2Pass salesperson package (Principles, Practice, Legal Aspects) and start all three the same day: each course’s minimum-days clock starts at enrollment.',
     url: 'https://reschool.com', urlLabel: 'Easy2Pass' },
   { id: 'livescan', title: 'Live Scan fingerprints', deps: ['certs'],
     action: 'The week you apply (DRE: at the time you submit the application or after): print form RE 237, take it with photo ID to a Live Scan site, pay the $49 DRE fee plus the site’s own fee, and keep your copy for the application.',

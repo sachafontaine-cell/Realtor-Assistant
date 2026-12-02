@@ -1,6 +1,6 @@
 # AI-Realtor
 
-California real-estate **salesperson** license, on one plan: the three Easy2Pass courses (Principles, Practice, Finance), daily study sessions with quizzes, the state exam, and the licensing steps through Premier Realty. For the phone (Pixel, Chrome). Installable, opens offline.
+California real-estate **salesperson** license, on one plan: the three Easy2Pass courses (Principles, Practice, Legal Aspects), daily study sessions with quizzes, the state exam, and the licensing steps through Premier Realty. For the phone (Pixel, Chrome). Installable, opens offline.
 Same family as Hablemos, Chef Luc, Travel Sidekick and the Control Center: navy and gold, the fleur-de-lis.
 
 - **Open it:** https://sachafontaine-cell.github.io/Realtor-Assistant/ then Chrome ⋮ → *Install app* (or *Add to Home screen*). Home-screen name: *AI-Realtor*.

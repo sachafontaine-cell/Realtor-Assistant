@@ -8,7 +8,7 @@ import type { Block } from '../lib/schedule'
 import { close } from '../lib/nav'
 import { Seg, Sheet, Stepper } from '../ui'
 
-export const TRACKS: [Track, string][] = [['principles', 'Principles'], ['practice', 'Practice'], ['finance', 'Finance'], ['prep', 'Prep']]
+export const TRACKS: [Track, string][] = [['principles', 'Principles'], ['practice', 'Practice'], ['legal', 'Legal'], ['prep', 'Prep']]
 
 /** What you'd most likely be studying now: today's first planned block. */
 export const suggestTrack = (blocks: Block[]): Track => (blocks.find((b) => b.track !== 'final')?.track as Track | undefined) ?? 'principles'

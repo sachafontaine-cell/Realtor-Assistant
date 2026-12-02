@@ -12,7 +12,7 @@ import { uid } from '../lib/store'
 import { Icon, Pace, Seg, Sheet, Stepper, Switch } from '../ui'
 
 const ROWS: [MilestoneId, string][] = [
-  ['final:principles', 'Principles final'], ['final:practice', 'Practice final'], ['final:finance', 'Finance final'],
+  ['final:principles', 'Principles final'], ['final:practice', 'Practice final'], ['final:legal', 'Legal Aspects final'],
   ['studyReady', 'Ready to test'], ['apply', 'Application sent'], ['exam', 'State exam'], ['license', 'Licensed'],
 ]
 

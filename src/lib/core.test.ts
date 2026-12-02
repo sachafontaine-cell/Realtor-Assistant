@@ -16,7 +16,7 @@ function input(over: Partial<ProjInput> = {}): ProjInput {
     courses: [
       { id: 'principles', doneMin: 0, enrolledOn: T },
       { id: 'practice', doneMin: 0, enrolledOn: T },
-      { id: 'finance', doneMin: 0, enrolledOn: T },
+      { id: 'legal', doneMin: 0, enrolledOn: T },
     ],
     courseMin: 2700, finalMin: 120, minDays: 18, finalGap: 0, prepMin: 24 * 60, prepDoneMin: 0, loggedToday: 0,
     admin: {}, days: { cert: 3, processing: 14, schedule: 21, license: 14 }, ...over,
@@ -56,11 +56,11 @@ describe('projection', () => {
 
   it('schedules all 135 hours and the prep, then finals and DRE steps', () => {
     const p = ok(project(input()))
-    expect(sum(p, 'principles') + sum(p, 'practice') + sum(p, 'finance')).toBe(135 * 60)
+    expect(sum(p, 'principles') + sum(p, 'practice') + sum(p, 'legal')).toBe(135 * 60)
     expect(sum(p, 'prep')).toBe(24 * 60)
     expect(sum(p, 'final')).toBe(3 * 120)
     // Each final no earlier than 18 days after enrollment.
-    for (const c of ['principles', 'practice', 'finance'] as const) expect(p.finals[c]! >= addDays(T, 18)).toBe(true)
+    for (const c of ['principles', 'practice', 'legal'] as const) expect(p.finals[c]! >= addDays(T, 18)).toBe(true)
     expect(p.certs).toBe(addDays(p.coursesDone, 3))
     expect(p.authorized).toBe(addDays(p.apply, 14))
     expect(p.exam >= p.examEarliest).toBe(true)
@@ -99,7 +99,7 @@ describe('projection', () => {
     const p = ok(project(input({ finalGap: 18, courses: input().courses.map((c) => ({ ...c, doneMin: 2700 })) })))
     expect(p.finals.principles).toBe(addDays(T, 18))
     expect(p.finals.practice).toBe(addDays(T, 36))
-    expect(p.finals.finance).toBe(addDays(T, 54))
+    expect(p.finals.legal).toBe(addDays(T, 54))
   })
 
   it('a booked exam date is kept; DRE steps can be the bottleneck', () => {

@@ -22,7 +22,7 @@ export const catName = (c: CatId) => CATEGORIES.find((x) => x.id === c)!.short
 export const COURSE_WEIGHTS: Record<CourseId, Partial<Record<CatId, number>>> = {
   principles: { own: 25, transfer: 15, contracts: 15, agency: 15, value: 10, finance: 10, practice: 10 },
   practice: { practice: 35, agency: 25, contracts: 20, transfer: 10, own: 5, finance: 5 },
-  finance: { finance: 60, value: 25, transfer: 10, contracts: 5 },
+  legal: { contracts: 30, agency: 20, practice: 20, own: 15, transfer: 15 },
 }
 
 export interface Topic { id: string; cat: CatId; name: string; note: string }

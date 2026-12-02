@@ -98,7 +98,7 @@ describe('mastery and pass likelihood', () => {
     expect(weak.blocking.length).toBeGreaterThan(0)
   })
   it('uses the test’s weights, not a plain average', () => {
-    // Strong in financing only: the Finance final looks better than the state exam.
+    // Strong in financing only: a finance-heavy test looks better than the state exam.
     const list = [...many(12, 20).filter((a) => a.cat !== 'finance'), ...Array.from({ length: 20 }, () => att('finance.trustdeeds', true))]
     const cats = categoryMastery(list)
     const state = passLikelihood(cats, examWeights(), 150, 70)
@@ -131,7 +131,7 @@ describe('question selection', () => {
   })
   it('avoids questions seen in the last days while others remain, and reports what ran short', () => {
     const seenAll = SEED.filter((q) => q.cat === 'transfer').map((q) => att(q.topic, true, { q: q.id }))
-    const p = selectQuiz({ bank: SEED, attempts: seenAll, weak: [], cats: categoryMastery([]), today: T, n: 15, seed: 1, track: 'finance' })
+    const p = selectQuiz({ bank: SEED, attempts: seenAll, weak: [], cats: categoryMastery([]), today: T, n: 15, seed: 1, track: 'legal' })
     expect(p.short.some((t) => t.startsWith('transfer.'))).toBe(true)
   })
   it('review asks one question per due weak topic; a mock follows exam weights', () => {

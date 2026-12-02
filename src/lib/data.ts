@@ -38,7 +38,10 @@ export async function load() {
   const k = Object.fromEntries(kv)
   settings.set({ ...defaultSettings(), ...(k.settings as Partial<Settings> | undefined) })
   profile.set({ ...defaultProfile(), ...(k.profile as Partial<Profile> | undefined) })
-  courses.set({ ...defaultCourses(), ...(k.courses as Record<CourseId, CourseRec> | undefined) })
+  // The third course was Real Estate Finance until Dec 2, 2026; it is now Legal Aspects.
+  const savedCourses = { ...(k.courses as Record<string, CourseRec> | undefined) }
+  if (savedCourses.finance && !savedCourses.legal) { savedCourses.legal = { ...savedCourses.finance, id: 'legal' }; delete savedCourses.finance; put('kv', 'courses', savedCourses) }
+  courses.set({ ...defaultCourses(), ...(savedCourses as Record<CourseId, CourseRec>) })
   admin.set((k.admin as Partial<Record<AdminId, AdminRec>> | undefined) ?? {})
   // New rules added in an update join the saved ones; your edits are kept.
   // Rules you changed are kept; rules you never touched follow the app's latest checked values.
@@ -46,9 +49,17 @@ export async function load() {
   const base = defaultFacts()
   for (const key of Object.keys(saved) as FactKey[]) if (saved[key].history?.length) base[key] = saved[key]
   facts.set(base)
-  timer.set((k.timer as TimerState | null | undefined) ?? null)
-  logs.set(ls.map(([, l]) => l).sort((a, b) => a.at - b.at))
-  plans.set(ps.map(([, p]) => p).sort((a, b) => a.n - b.n))
+  const t = (k.timer as TimerState | null | undefined) ?? null
+  timer.set(t && (t.track as string) === 'finance' ? { ...t, track: 'legal' } : t)
+  logs.set(ls.map(([, l]) => ((l.track as string) === 'finance' ? (put('logs', l.id, { ...l, track: 'legal' }), { ...l, track: 'legal' as const }) : l)).sort((a, b) => a.at - b.at))
+  plans.set(ps.map(([, p]) => {
+    const m = p.milestones as Record<string, string>
+    if (!m['hours:finance'] && !m['final:finance']) return p
+    const { ['hours:finance']: h, ['final:finance']: f, ...rest } = m
+    const q = { ...p, milestones: { ...rest, ...(h ? { 'hours:legal': h } : {}), ...(f ? { 'final:legal': f } : {}) } }
+    put('plans', q.id, q)
+    return q
+  }).sort((a, b) => a.n - b.n))
   questions.set(Object.fromEntries(qs))
   attempts.set(as.map(([, a]) => a).sort((a, b) => a.at - b.at))
   sessions.set(Object.fromEntries(ss))

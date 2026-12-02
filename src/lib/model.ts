@@ -2,14 +2,14 @@
 import type { Day } from './days'
 import type { CatId } from './content'
 
-export type CourseId = 'principles' | 'practice' | 'finance'
+export type CourseId = 'principles' | 'practice' | 'legal'
 /** What a study block was for: one of the three courses, or exam prep after the coursework. */
 export type Track = CourseId | 'prep'
 
 export const COURSES: { id: CourseId; name: string; short: string }[] = [
   { id: 'principles', name: 'Real Estate Principles', short: 'Principles' },
   { id: 'practice', name: 'Real Estate Practice', short: 'Practice' },
-  { id: 'finance', name: 'Real Estate Finance', short: 'Finance' },
+  { id: 'legal', name: 'Legal Aspects of Real Estate', short: 'Legal Aspects' },
 ]
 export const trackName = (t: Track) => (t === 'prep' ? 'Exam prep' : COURSES.find((c) => c.id === t)!.short)
 

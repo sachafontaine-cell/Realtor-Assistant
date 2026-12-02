@@ -14,7 +14,7 @@ export function Start() {
   const s = settings.use()
   const [enrolled, setEnrolled] = useState<'yes' | 'no'>('no')
   const [enrolledOn, setEnrolledOn] = useState(t)
-  const [done, setDone] = useState<Record<CourseId, number>>({ principles: 0, practice: 0, finance: 0 })
+  const [done, setDone] = useState<Record<CourseId, number>>({ principles: 0, practice: 0, legal: 0 })
   const [weekday, setWeekday] = useState(s.week[1] / 60)
   const [weekend, setWeekend] = useState(s.week[0] / 60)
   const [prep, setPrep] = useState(s.prepHours)
