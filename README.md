@@ -32,18 +32,18 @@ Open the link above in **Chrome** → ⋮ → **Install app**, then answer the o
 ## What's in it
 
 ### Plan and tracking (Phase 1)
-- **Home**: today's study blocks with today's progress, four tiles (coursework, pace, exam odds, weak topics; each opens its details), the **projected exam date** with what sets it, the next licensing step, and a *Start today's session* button pinned in thumb reach.
-- **The exam date follows you**: recomputed from your actual log. A missed day pushes it out, a second session pulls it in, more weekly hours bring it closer. Home says what sets the date right now: the course-final waiting rules (with your days of slack), your coursework pace then DRE's steps, your exam-prep pace, or DRE alone.
+- **Home**: today's reading target for each course (e.g. *Finish chapter 4, then start chapter 5*), four tiles (chapters done, pace, exam odds, weak topics; each opens its details), the **projected exam date** with what sets it, the next licensing step, and a *Start today's session* button pinned in thumb reach.
+- **The exam date follows you**: recomputed from the chapters you tick. A missed day pushes it out, extra chapters pull it in, more weekly hours bring it closer. No timer: tick a chapter when you finish it (each counts as its share of the course’s 45 hours). Home says what sets the date right now: the course-final waiting rules (with your days of slack), your coursework pace then DRE's steps, your exam-prep pace, or DRE alone.
 - **Plan** (four tabs in all: Home, Progress, Plan, Settings), in three sections:
   - **Dates**: every milestone on a timeline, with how far it moved from the locked plan; this week and the next ones (all weeks on tap); plan versions. A new version only when you tap **Approve**.
-  - **Courses**: hours, final date, final + score, certificate, *Match Easy2Pass*; the study log.
+  - **Courses**: chapters (tick them, enter the chapter titles), final date, final + score, certificate; the activity log.
   - **Licensing**: the steps as a dependency chain (enroll → finals → certificates → Live Scan the week you apply → RE 435 → DRE approval → book → pass → license → Premier Realty), each with its planned date and exact next action; the **rules** the plan uses (folded, unchecked ones first), each with source, tier and last-checked date.
 - **Settings**: study hours per weekday/weekend/day, days off, exam-prep hours, with a **live preview** of how your dates move before you save.
 
 ### Study engine (Phase 2)
 - **Today's session**, built from the plan (never changing it):
   1. **Review**: one question per weak topic that's due.
-  2. **Study**: today's coursework with a timer that keeps running if you close the app; *Finish and log*.
+  2. **Read**: where to get to today in each course, and a tick for each chapter you finish in Easy2Pass.
   3. **Quiz** (15): weighted by the DRE exam outline, nudged toward the course you're on and the categories where you're weaker, without letting weak topics crowd out the rest. Questions seen in the last 3 days are avoided.
   4. **Math warm-up** (5): made on the phone, fresh numbers every time (commissions, LTV, points, cap rate, GRM, interest, prorations, area, net to seller, profit). Wrong options are the classic mistakes.
   5. **Recap**: time, scores, topics covered, new and cleared weak topics, coursework, state exam odds, plan pace, exam date, next milestone and **one next action**.
@@ -53,6 +53,8 @@ Open the link above in **Chrome** → ⋮ → **Install app**, then answer the o
 - **Ready to book**: the legal pass (70%) and your booking threshold (80% by default) are separate. The checklist: expected score, no category under 70%, high-priority weak topics under control, last 2 timed mocks above the threshold, 10+ answers in every category.
 - **Mock exam**: official category weights, timed at the state exam's pace (1.2 minutes a question), no feedback until the end.
 - **Weekly review** (Home reminds you after 7 days): hours this week vs plan, pace, the **smallest catch-up** ("add 30 min on each of your next 5 study days"), odds now vs a week ago, weak topics new/cleared, exam date vs plan, next licensing step. When the gap is large it offers a new plan version (approval needed).
+- **Review this topic**: after a miss or a guess (and from any weak topic), one screen with the facts that matter for that topic, and *Practice 5 questions*.
+- **Cram sheet** (Progress, and on Home in the last 10 days): your weakest topics first, then the must-know numbers, formulas, memory aids and exam-day rules. Print or save as PDF.
 - **AI questions** (with a key): written from the topic notes, then **checked by a second AI call** (supported by the notes, exactly one best answer, consistent, California-correct). Only questions that pass both are kept and reused.
 
 ## Where to change what (one place each)
@@ -61,8 +63,8 @@ Open the link above in **Chrome** → ⋮ → **Install app**, then answer the o
 | Study hours, days off, exam-prep hours | Settings → Study time (preview before saving) |
 | Quiz size, mock size, booking threshold | Settings → Quizzes and readiness |
 | The locked plan | Plan → Update the plan… (approval needed), or from the weekly review |
-| Hours logged | Session (timer) or Home → Log time; delete in Plan → Courses → Study log |
-| Hours to match Easy2Pass, final passed, certificate | Plan → Courses → tap the course |
+| Chapters done, chapter titles | Session → Read, Home → Mark chapters done, or Plan → Courses → tap the course |
+| Final passed, certificate | Plan → Courses → tap the course |
 | Enrollment date, Live Scan, application, approval, exam date | Plan → Licensing → tap the step |
 | Licensing and provider rules (incl. course-final size and pass mark) | Plan → Licensing → Rules this plan uses |
 | AI key (Gemini or Claude) | Settings → AI key |
@@ -83,7 +85,7 @@ Open the link above in **Chrome** → ⋮ → **Install app**, then answer the o
 | Data kept under the old name `exam-coach` | So nothing on the phone is lost by the rename | `NAME` in `src/lib/db.ts` |
 
 ## Next
-**Phase 3 (after enrollment):** Easy2Pass course structure and rules, the DRE Reference Book and your two study PDFs as sources, answers with citations, Cram Mode.
+**Phase 3:** your Easy2Pass chapter lists and textbook (questions and review cards that follow your chapters), DRE's Reference Book (2010) and Real Estate Law book as secondary sources.
 
 ## Develop
 ```

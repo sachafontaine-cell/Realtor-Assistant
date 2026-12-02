@@ -59,13 +59,13 @@ const shot = (p, name) => p.screenshot({ path: `${SHOTS}/${name}.png` })
 const noErrors = (p) => expect(!p.errors.length, 'console errors: ' + p.errors.join(' | '))
 
 /** Onboarding with the defaults (3.5 h weekdays, 2 h weekends). */
-async function onboard(p, { enrolled = false, hours } = {}) {
+async function onboard(p, { enrolled = false, chapters } = {}) {
   await p.goto(BASE)
   await p.getByRole('button', { name: 'Lock my plan' }).waitFor()
   if (enrolled) {
     await p.getByRole('button', { name: 'Enrolled', exact: true }).click()
     await p.getByLabel('Enrollment date').fill('2026-11-25')
-    for (let i = 0; i < (hours ?? 0); i++) await p.getByRole('button', { name: 'More Principles hours done' }).click()
+    for (let i = 0; i < (chapters ?? 0); i++) await p.getByRole('button', { name: 'More Principles chapters done' }).click()
   }
   await p.getByRole('button', { name: 'Lock my plan' }).click()
   await p.getByRole('button', { name: 'Start today’s session' }).waitFor()
@@ -90,8 +90,9 @@ await test('onboarding previews the dates and locks plan version 1', async () =>
   await p.getByRole('button', { name: 'Lock my plan' }).click()
   await p.getByRole('button', { name: 'Start today’s session' }).waitFor()
   const h = await text(p)
-  expect(h.includes('0/135 h'), 'coursework not 0/135: ' + h)
-  expect(h.includes('0 of 3.5 h'), 'today target not 3.5 h')
+  expect(/0\/45/.test(h), 'chapters not 0/45: ' + h)
+  expect(h.includes('about 3.5 h'), 'today target not 3.5 h')
+  expect(h.includes('Finish chapter 1'), 'today’s chapter target missing')
   expect(h.includes('On track'), 'not on track')
   expect(h.includes('Next licensing step') && h.includes('Enroll in the 3 courses'), 'next step should be enrollment')
   expect(/state exam · projected/i.test(h) && h.includes('As planned'), 'exam card missing')
@@ -104,36 +105,34 @@ await test('onboarding previews the dates and locks plan version 1', async () =>
   noErrors(p)
 })
 
-await test('hours already done count toward the coursework', async () => {
+await test('chapters already done count toward the coursework', async () => {
   const p = await page()
-  await onboard(p, { enrolled: true, hours: 20 }) // 10 h
+  await onboard(p, { enrolled: true, chapters: 3 })
   const h = await text(p)
-  expect(h.includes('10/135 h'), 'expected 10/135 h: ' + h.match(/\d+\/135 h[^\n]*/)?.[0])
+  expect(h.includes('3/45'), 'expected 3/45 chapters')
+  expect(h.includes('chapter 4'), 'today’s target should start at chapter 4')
   expect(h.includes('On track'), 'hours before the plan should not show as ahead')
   noErrors(p)
 })
 
 // ---------- Session ----------
 
-await test('timed session: survives a reload, logs, moves today’s numbers', async () => {
+await test('reading step: today’s chapter target; ticking a chapter moves the numbers', async () => {
   const p = await page()
-  await p.clock.install({ time: DAY1 })
   await onboard(p)
   await p.getByRole('button', { name: 'Start today’s session' }).click()
-  await p.getByRole('button', { name: 'Start the timer' }).click()
-  await p.clock.fastForward('01:30:00')
-  await p.reload() // the timer keeps running with the app closed
-  await p.getByRole('timer').waitFor()
-  expect((await p.getByRole('timer').innerText()).startsWith('1:30'), 'timer lost: ' + (await p.getByRole('timer').innerText()))
+  await p.getByText('Today’s reading').waitFor()
+  expect((await text(p)).includes('Finish chapter 1'), 'reading target missing')
+  expect(!(await text(p)).includes('Start the timer'), 'no timer any more')
   await shot(p, '03-session')
-  await p.getByRole('button', { name: 'Finish and log' }).click()
-  await p.getByRole('button', { name: 'Log it' }).click()
-  // Logging the study block moves on to the quiz.
+  await p.getByRole('button', { name: 'Mark Principles chapter 1 done' }).click()
+  await p.getByText('1/15 chapters').waitFor()
+  await p.getByRole('button', { name: 'Go to the quiz' }).click()
   await p.getByText(/Quiz · 1 of 15/i).waitFor()
   await p.getByRole('button', { name: 'Close' }).click()
   const h = await text(p)
-  expect(h.includes('1.5/135 h'), 'coursework not updated')
-  expect(h.includes('1.5 of 3.5 h'), 'today not updated')
+  expect(h.includes('1/45'), 'chapters tile not updated')
+  expect(h.includes('3 of 3.5 h done'), 'today not updated')
   expect(h.includes('Continue today’s session'), 'button should say continue')
   noErrors(p)
 })
@@ -159,11 +158,19 @@ await test('daily session without a key: quiz, math, recap; weak topics appear; 
   await p.getByText(/Quiz · 1 of 15/i).waitFor()
   expect((await text(p)).includes('Practice question'), 'questions must be labelled practice')
   await p.getByRole('radio').nth(1).click()
-  await p.getByRole('button', { name: 'Not sure · tap to change' }).waitFor({ state: 'detached' }).catch(() => {})
+  await p.getByRole('switch', { name: 'I’m guessing' }).click()
   await shot(p, '12-quiz')
   await p.getByRole('button', { name: 'Check' }).click()
   await p.getByRole('status').filter({ hasText: /Answer: |Right/ }).waitFor()
   await shot(p, '13-feedback')
+  // A miss or a guess offers the topic's review card.
+  await p.getByRole('button', { name: 'Review this topic' }).click()
+  await p.getByRole('dialog').waitFor()
+  await p.waitForTimeout(400)
+  expect((await p.locator('.facts li').count()) >= 2, 'review card needs its key facts')
+  expect(!(await p.getByRole('button', { name: 'Practice 5 questions' }).isVisible()), 'no practice button in the middle of a session')
+  await shot(p, '18-review-topic')
+  await p.getByRole('button', { name: 'Close' }).last().click()
   await p.getByRole('button', { name: 'Next question' }).click()
   await answerAll(p)
   await p.getByText(/Math warm-up · 1 of 5/i).waitFor()
@@ -179,7 +186,7 @@ await test('daily session without a key: quiz, math, recap; weak topics appear; 
   await p.getByRole('button', { name: 'Progress', exact: true }).click()
   const pr = await text(p)
   expect(/\d+\/30 answers/.test(pr), 'too few answers should show how many so far')
-  expect(await p.getByRole('button', { name: /^Practice / }).count() > 0, 'weak topics should be listed')
+  expect(await p.getByRole('button', { name: /^Review / }).count() > 0, 'weak topics should be listed')
   await shot(p, '15-progress')
   // Next day: the session starts with the weak-topic review.
   await p.clock.setFixedTime(new Date('2026-12-02T08:00:00'))
@@ -235,7 +242,8 @@ await test('timed mock exam from Progress, then practice a weak topic', async ()
   await p.getByRole('button', { name: 'Done' }).click()
   await p.getByRole('button', { name: 'Progress', exact: true }).click()
   expect(/Last: \d+%/.test(await text(p)), 'last mock shown')
-  await p.getByRole('button', { name: /^Practice / }).first().click()
+  await p.getByRole('button', { name: /^Review / }).first().click()
+  await p.getByRole('button', { name: 'Practice 5 questions' }).click()
   await p.getByText(/Practice: .* · 1 of/i).waitFor()
   await answerAll(p)
   await p.getByText('Session done').waitFor()
@@ -264,27 +272,26 @@ await test('weekly review is due after a week and clears when done', async () =>
 await test('a missed day shows behind; two sessions today make it up; the plan never changes by itself', async () => {
   const p = await page()
   await onboard(p)
-  await p.getByRole('button', { name: 'Log time without the timer' }).click()
-  await p.getByRole('button', { name: 'More minutes' }).click() // 1 h 15
-  for (let i = 0; i < 9; i++) await p.getByRole('button', { name: 'More minutes' }).click() // 3 h 30
-  await p.getByRole('button', { name: 'Log 3 h 30 min' }).click()
+  // Dec 1: one chapter (3 h of the 3.5 h planned).
+  await p.getByRole('button', { name: 'Mark chapters done' }).click()
+  await p.getByRole('button', { name: 'Mark Principles chapter 1 done' }).click()
+  await p.getByRole('button', { name: 'Done', exact: true }).click()
   // Two days later (Dec 2 missed):
   await p.clock.setFixedTime(new Date('2026-12-03T08:00:00'))
   await p.reload()
   await p.getByText('Day 3').waitFor()
   let h = await text(p)
-  expect(/1\.1 study days behind/.test(h), 'should be 1.1 study days behind: ' + h.match(/[\d.]+ study days? \w+|On track/)?.[0])
+  expect(/1\.3 study days behind/.test(h), 'should be 1.3 study days behind (240 min ÷ 184-min average day): ' + h.match(/[\d.]+ study days? \w+|On track/)?.[0])
   expect(/As planned/.test(h), 'a missed day inside the slack does not move the exam')
   await shot(p, '05-behind')
-  // Two sessions today: 3.5 h + 2 h. The extra 2 h count right away: 3.5 h behind → 1.5 h behind.
-  for (const n of [14, 8]) {
-    await p.getByRole('button', { name: 'Log time without the timer' }).click()
-    for (let i = 0; i < n - 4; i++) await p.getByRole('button', { name: 'More minutes' }).click()
-    await p.getByRole('button', { name: /^Log \d/ }).click()
-  }
+  // Two chapters today (6 h vs 3.5 h planned): the extra counts right away.
+  await p.getByRole('button', { name: 'Mark chapters done' }).click()
+  await p.getByRole('button', { name: 'Mark Principles chapter 2 done' }).click()
+  await p.getByRole('button', { name: 'Mark Principles chapter 3 done' }).click()
+  await p.getByRole('button', { name: 'Done', exact: true }).click()
   h = await text(p)
-  expect(h.includes('5.5 of 5.5 h'), 'today total wrong')
-  expect(/0\.5 study days behind/.test(h) && h.includes('1 h 30 min behind'), 'two sessions should cut the gap: ' + h.match(/[\d.]+ study days? \w+|On track/)?.[0])
+  expect(h.includes('6 of 6 h done'), 'today total wrong')
+  expect(/0\.5 study days behind/.test(h) && h.includes('1 h 30 min behind'), 'extra chapters should cut the gap: ' + h.match(/[\d.]+ study days? \w+|On track/)?.[0])
   await p.getByRole('button', { name: 'Plan', exact: true }).click()
   await p.getByText('Week by week').waitFor()
   const pl = await text(p)
@@ -335,7 +342,7 @@ await test('Settings: more hours preview an earlier date before saving', async (
   await shot(p, '08-settings')
   await p.getByRole('button', { name: 'Save hours' }).click()
   await p.getByRole('button', { name: 'Home', exact: true }).click()
-  expect((await text(p)).includes('0 of 5 h'), 'today should now be 5 h')
+  expect((await text(p)).includes('about 5 h'), 'today should now be 5 h')
   noErrors(p)
 })
 
@@ -393,7 +400,7 @@ await test('course final: passing it marks the course; the certificate completes
   const t = await text(p)
   expect(/Final passed/.test(t) && t.includes('Certificate'), 'course not marked')
   await p.getByRole('button', { name: 'Home', exact: true }).click()
-  expect((await text(p)).includes('45/135 h'), 'a passed course counts 45 h')
+  expect((await text(p)).includes('15/45'), 'a passed course counts all its chapters')
   noErrors(p)
 })
 
@@ -402,8 +409,9 @@ await test('course final: passing it marks the course; the certificate completes
 await test('backup: export, then restore on a fresh phone', async () => {
   const p = await page()
   await onboard(p)
-  await p.getByRole('button', { name: 'Log time without the timer' }).click()
-  await p.getByRole('button', { name: 'Log 1 h' }).click()
+  await p.getByRole('button', { name: 'Mark chapters done' }).click()
+  await p.getByRole('button', { name: 'Mark Principles chapter 1 done' }).click()
+  await p.getByRole('button', { name: 'Done', exact: true }).click()
   await p.getByRole('button', { name: 'Settings', exact: true }).click()
   const [dl] = await Promise.all([p.waitForEvent('download'), p.getByRole('button', { name: 'Export a backup (JSON)' }).click()])
   const path = await dl.path()
@@ -414,8 +422,23 @@ await test('backup: export, then restore on a fresh phone', async () => {
   await q.goto(BASE + '#/settings/backup')
   q.on('dialog', (d) => d.accept())
   await q.getByLabel('Import a backup').setInputFiles(path)
-  await q.getByText('1/135 h').waitFor()
+  await q.locator('.tile').filter({ hasText: '1/45' }).waitFor()
   noErrors(q)
+})
+
+await test('cram sheet: numbers, formulas and memory aids, from Progress', async () => {
+  const p = await page()
+  await onboard(p)
+  await p.getByRole('button', { name: 'Progress', exact: true }).click()
+  await p.getByRole('button', { name: 'Cram sheet' }).click()
+  await p.getByRole('heading', { name: 'Cram sheet' }).waitFor()
+  const t = await text(p)
+  expect(t.includes('43,560') && t.includes('OLD CAR') && /net operating income ÷ cap rate/.test(t), 'cram content missing')
+  expect(t.includes('Your weak topics appear here'), 'empty weak-topic state')
+  await shot(p, '19-cram')
+  await p.getByRole('button', { name: 'Back' }).click()
+  await p.getByRole('heading', { name: 'Progress' }).waitFor()
+  noErrors(p)
 })
 
 await test('dark mode', async () => {

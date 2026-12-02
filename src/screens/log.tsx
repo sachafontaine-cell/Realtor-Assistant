@@ -1,31 +1,39 @@
-// Logging study time: with the session timer, or by hand here (an evening's reading, a second
-// session, yesterday's time you forgot). Every entry moves the projected dates at once.
-import { useState } from 'preact/hooks'
-import { addLog, today } from '../lib/data'
-import { addDays, fmtMin } from '../lib/days'
-import type { Track } from '../lib/model'
+// Marking chapters done (from Home, or after reading). Every change moves the projected dates.
+import { courses, facts, logs, setChaptersDone } from '../lib/data'
+import { chapterCount, chapterLabel, chaptersDone } from '../lib/chapters'
+import { COURSES, type CourseId, type Track } from '../lib/model'
 import type { Block } from '../lib/schedule'
 import { close } from '../lib/nav'
-import { Seg, Sheet, Stepper } from '../ui'
+import { Icon, Sheet } from '../ui'
 
-export const TRACKS: [Track, string][] = [['principles', 'Principles'], ['practice', 'Practice'], ['legal', 'Legal'], ['prep', 'Prep']]
-
-/** What you'd most likely be studying now: today's first planned block. */
+/** What you'd most likely be studying now: today's first planned course. */
 export const suggestTrack = (blocks: Block[]): Track => (blocks.find((b) => b.track !== 'final')?.track as Track | undefined) ?? 'principles'
 
-export function LogSheet({ track: initial = 'principles' as Track }: { track?: Track }) {
-  const t = today.use()
-  const [track, setTrack] = useState<Track>(initial)
-  const [day, setDay] = useState<'today' | 'yesterday'>('today')
-  const [min, setMin] = useState(60)
-  const save = () => { addLog(day === 'today' ? t : addDays(t, -1), min, track, 'manual'); close() }
+/** One course: chapters done, the next chapter to tick, and undo. */
+export function ChapterRow({ id }: { id: CourseId }) {
+  const cs = courses.use()
+  const ls = logs.use()
+  const f = facts.use()
+  const c = cs[id]
+  const n = chapterCount(c)
+  const done = chaptersDone(ls, c, f['course.hours'].value * 60)
+  const name = COURSES.find((x) => x.id === id)!.short
   return (
-    <Sheet title="Log study time">
-      <Seg label="Course" value={track} onChange={setTrack} options={TRACKS} />
-      <Seg label="Day" value={day} onChange={setDay} options={[['today', 'Today'], ['yesterday', 'Yesterday']]} />
-      <div class="wrapline" role="group" aria-label="Quick times">{[30, 60, 90, 120, 210].map((m) => <button class={`pill press${min === m ? ' on-gold' : ''}`} onClick={() => setMin(m)}>{fmtMin(m)}</button>)}</div>
-      <div class="between"><b>Time</b><Stepper label="minutes" value={min} min={15} max={600} step={15} fmt={fmtMin} onChange={setMin} /></div>
-      <button class="btn btn-primary press" onClick={save}>Log {fmtMin(min)}</button>
+    <div class="chrow">
+      <span class="grow"><b>{name}</b> <span class="muted small num">{done}/{n} chapters</span><br />
+        <span class="muted small">{done < n ? `Next: ${chapterLabel(c, done + 1)}` : 'All chapters done'}</span></span>
+      {done > 0 && <button class="iconbtn ring press" aria-label={`Undo ${name} chapter ${done}`} onClick={() => setChaptersDone(id, done - 1)}>−</button>}
+      {done < n && <button class="btn btn-primary btn-sm press" aria-label={`Mark ${name} chapter ${done + 1} done`} onClick={() => setChaptersDone(id, done + 1)}><Icon.check />Ch. {done + 1}</button>}
+    </div>
+  )
+}
+
+export function ChapterSheet() {
+  return (
+    <Sheet title="Chapters done">
+      <div class="setgroup">{COURSES.map((c) => <ChapterRow id={c.id} />)}</div>
+      <p class="setnote">Tick a chapter when you finish it in Easy2Pass. Each one counts as its share of the course’s 45 hours.</p>
+      <button class="btn btn-quiet press" onClick={close}>Done</button>
     </Sheet>
   )
 }

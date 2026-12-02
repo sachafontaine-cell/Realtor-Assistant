@@ -7,7 +7,7 @@ import { applyUpdate, onUpdateReady, startUpdates, setHomeCheck } from './lib/up
 
 await load()
 
-// First start: onboarding. A session screen isn't resumed after the app was closed (the timer is).
+// First start: onboarding. A session screen isn't resumed after the app was closed.
 if (!profile.get().onboarded) go('start', undefined, true)
 else if (route.get().name === 'start') go('home', undefined, true)
 

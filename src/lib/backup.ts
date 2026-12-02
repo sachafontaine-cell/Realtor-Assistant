@@ -1,7 +1,7 @@
 // One file with everything on this phone: settings, courses, licensing steps, rules, the study
 // log, every plan version, questions, answers and sessions. The API key is left out on purpose
 // (a backup file gets passed around).
-import { admin, attempts, courses, facts, logs, plans, profile, questions, sessions, settings, timer } from './data'
+import { admin, attempts, courses, facts, logs, plans, profile, questions, sessions, settings } from './data'
 import { clearTable, flush, put } from './db'
 import { defaultFacts } from './facts'
 import { defaultCourses, defaultProfile, defaultSettings, type AdminId, type AdminRec, type CourseId, type CourseRec, type Fact, type FactKey, type Attempt, type LogRec, type PlanVersion, type Profile, type Question, type SessionRec, type Settings } from './model'
@@ -55,9 +55,9 @@ export async function restoreBackup(b: Backup) {
   const s: Settings = { ...defaultSettings(), ...b.settings, ...(key ? { apiKey: key } : {}) }
   const kv = {
     settings: s, profile: { ...defaultProfile(), ...b.profile }, courses: { ...defaultCourses(), ...b.courses },
-    admin: b.admin, facts: { ...defaultFacts(), ...b.facts }, timer: null,
+    admin: b.admin, facts: { ...defaultFacts(), ...b.facts },
   }
-  settings.set(kv.settings); profile.set(kv.profile); courses.set(kv.courses); admin.set(kv.admin); facts.set(kv.facts); timer.set(null)
+  settings.set(kv.settings); profile.set(kv.profile); courses.set(kv.courses); admin.set(kv.admin); facts.set(kv.facts)
   for (const [k, v] of Object.entries(kv)) put('kv', k, v)
   logs.set([...b.logs].sort((x, y) => x.at - y.at)); b.logs.forEach((x) => put('logs', x.id, x))
   plans.set([...b.plans].sort((x, y) => x.n - y.n)); b.plans.forEach((x) => put('plans', x.id, x))

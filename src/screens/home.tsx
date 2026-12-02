@@ -12,7 +12,8 @@ import { profile } from '../lib/data'
 import { COURSES, trackName } from '../lib/model'
 import { whySetBy } from '../lib/schedule'
 import { Fleur, Icon, Pace } from '../ui'
-import { LogSheet } from './log'
+import { ChapterSheet } from './log'
+import { chapterCount, chaptersDone, targets, targetText } from '../lib/chapters'
 
 export function Home() {
   const { state, today, proj, plan, v, todayCap, blocks, odds, weak } = useStudy()
@@ -28,6 +29,10 @@ export function Home() {
   const studyLeft = blocks.some((b) => b.track !== 'final')
   const examShift = proj.ok && plan?.milestones.exam ? diffDays(plan.milestones.exam, proj.exam) : 0
   const due = dueWeak(weak, today).length
+  const courseMin = state.facts['course.hours'].value * 60
+  const tgts = targets(blocks, state.courses, state.logs, courseMin)
+  const chDone = COURSES.reduce((a, c) => a + chaptersDone(state.logs, state.courses[c.id], courseMin), 0)
+  const chAll = COURSES.reduce((a, c) => a + chapterCount(state.courses[c.id]), 0)
   const active = activeWeak(weak).length
   const inSession = session && session.kind === 'daily' && session.step !== 'recap' && session.rec.day === today
   const start = () => { const l = live.get(); if (l && (l.kind !== 'daily' || l.step === 'recap' || l.rec.day !== today)) live.set(null); go('session') }
@@ -42,22 +47,25 @@ export function Home() {
       <section class="card today" aria-label="Today">
         <div class="between">
           <span class="label">Today · {fmtDay(today)}</span>
-          <span class="muted small num">{hrs(doneToday)} of {hrs(target)} h</span>
+          <span class="muted small num">{doneToday ? `${hrs(doneToday)} of ${hrs(target)} h done` : `about ${hrs(target)} h`}</span>
         </div>
         <div class="bar" aria-hidden="true"><span style={{ width: `${target ? Math.min(100, (doneToday / target) * 100) : 0}%` }} /></div>
-        {blocks.length ? blocks.map((b) => (
-          <div class={`block${b.track === 'final' ? ' final' : ''}`}>
-            <span class="dot" />
-            <span class="grow">{b.track === 'final' ? `${trackName(b.course!)} final exam` : trackName(b.track)}</span>
-            <b class="num">{fmtMin(b.minutes)}</b>
-          </div>
-        )) : <p>{doneToday ? 'Done for today. Extra time moves your dates in.' : todayCap ? 'Nothing left to study: you’re ready.' : 'Rest day. Study anyway and your dates move in.'}</p>}
+        {blocks.length ? blocks.map((b) => {
+          const t = b.track !== 'final' && b.track !== 'prep' ? tgts.find((x) => x.course === b.track) : undefined
+          return (
+            <div class={`block${b.track === 'final' ? ' final' : ''}`}>
+              <span class="dot" />
+              <span class="grow">{b.track === 'final' ? <b>{trackName(b.course!)} final exam</b> : <><b>{trackName(b.track)}</b>{t && <><br /><span class="small">{targetText(t, state.courses[t.course])}</span></>}{b.track === 'prep' && <><br /><span class="small">Quiz, math and weak topics</span></>}</>}</span>
+              <span class="muted small num">~{fmtMin(b.minutes)}</span>
+            </div>
+          )
+        }) : <p>{doneToday ? 'Done for today. Extra time moves your dates in.' : todayCap ? 'Nothing left to study: you’re ready.' : 'Rest day. Study anyway and your dates move in.'}</p>}
         {due > 0 && <p class="muted small">Starts with {due} weak topic{due === 1 ? '' : 's'} to review.</p>}
       </section>
 
       <div class="tiles">
-        <button class="tile press" onClick={() => go('plan', 'courses')} aria-label={`Coursework ${hrs(cw)} of ${hrs(need)} hours`}>
-          <span class="tl">Coursework</span><b class="num">{hrs(cw)}<small>/{hrs(need)} h</small></b>
+        <button class="tile press" onClick={() => go('plan', 'courses')} aria-label={`Coursework ${chDone} of ${chAll} chapters`}>
+          <span class="tl">Chapters</span><b class="num">{chDone}<small>/{chAll}</small></b>
           <div class="bar"><span style={{ width: `${Math.min(100, (cw / need) * 100)}%` }} /></div>
         </button>
         <button class="tile press" onClick={() => go('plan')} aria-label="Plan pace">
@@ -81,6 +89,9 @@ export function Home() {
         </section>
       ) : <p class="err" role="alert">{proj.why}</p>}
 
+      {proj.ok && diffDays(today, proj.exam) <= 10 && (
+        <button class="banner press" onClick={() => go('cram')}><Icon.plan /><span class="grow"><b>Exam in {diffDays(today, proj.exam)} days: open your cram sheet</b><br /><span class="muted small">Weak topics, numbers, formulas, memory aids.</span></span><Icon.chev /></button>
+      )}
       {plan && reviewDue(lastReview, plan.startDay, today) && (
         <button class="banner press" onClick={() => open({ kind: 'review' })}><Icon.chart /><span class="grow"><b>Weekly review is due</b><br /><span class="muted small">2 minutes: pace, catch-up, readiness.</span></span><Icon.chev /></button>
       )}
@@ -92,9 +103,9 @@ export function Home() {
 
       <div class="dock-sticky">
         <button class="btn btn-primary btn-big press" onClick={start}>{inSession ? 'Continue today’s session' : doneToday && !studyLeft ? 'Study more' : doneToday ? 'Continue today’s session' : 'Start today’s session'}</button>
-        <button class="link press" style={{ alignSelf: 'center' }} onClick={() => open({ kind: 'log' })}><Icon.plus />Log time without the timer</button>
+        <button class="link press" style={{ alignSelf: 'center' }} onClick={() => open({ kind: 'log' })}><Icon.check />Mark chapters done</button>
       </div>
-      {overlays.get().some((o) => o.kind === 'log') && <LogSheet />}
+      {overlays.get().some((o) => o.kind === 'log') && <ChapterSheet />}
       {overlays.get().some((o) => o.kind === 'review') && <WeeklyReview />}
     </main>
   )

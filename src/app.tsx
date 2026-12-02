@@ -5,6 +5,7 @@ import { Home } from './screens/home'
 import { SessionScreen } from './screens/session'
 import { PlanScreen } from './screens/plan'
 import { Progress } from './screens/progress'
+import { Cram } from './screens/cram'
 import { Settings } from './screens/settings'
 import { Start } from './screens/start'
 
@@ -14,6 +15,7 @@ export function App() {
   if (!loaded.use()) return null
   if (!p.onboarded || r.name === 'start') return <div class="shell"><Start /></div>
   if (r.name === 'session') return <div class="shell"><SessionScreen /></div>
+  if (r.name === 'cram') return <div class="shell"><Cram /></div>
   const tabs = [['home', 'Home', Icon.home], ['progress', 'Progress', Icon.chart], ['plan', 'Plan', Icon.plan], ['settings', 'Settings', Icon.gear]] as const
   return (
     <div class="shell">

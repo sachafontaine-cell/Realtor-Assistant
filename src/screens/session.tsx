@@ -1,10 +1,10 @@
-// Today's session in five steps: weak-topic review, coursework with a timer that keeps running
-// if you close the app, a 15-question quiz, a 5-question math warm-up, and the recap. Mock exams
+// Today's session in five steps: weak-topic review, today's reading (which chapter to reach),
+// a 15-question quiz, a 5-question math warm-up, and the recap. Mock exams
 // and one-topic practice use the same screen with fewer steps.
 import { useEffect, useState } from 'preact/hooks'
-import { addLog, setTimer, timer, today, attempts as attemptsStore } from '../lib/data'
+import { addLog, attempts as attemptsStore } from '../lib/data'
 import { diffDays, fmtDay, fmtMin } from '../lib/days'
-import { trackName, type Track } from '../lib/model'
+import { COURSES } from '../lib/model'
 import { pct, study, useLive } from '../lib/live'
 import { go } from '../lib/nav'
 import { catName, topic } from '../lib/content'
@@ -12,17 +12,14 @@ import { activeWeak } from '../lib/mastery'
 import { nextStep as nextLicensing, steps as licensingSteps } from '../lib/admin'
 import { courseworkMin } from '../lib/plan'
 import { goStep, live, nextStep, patchRec, startDaily, type Step } from '../lib/session'
-import { Icon, Pace, Seg, Spinner, Stepper } from '../ui'
-import { TRACKS, suggestTrack } from './log'
+import { Icon, Pace, Spinner } from '../ui'
+import { ChapterRow, suggestTrack } from './log'
+import { chaptersDone, targets, targetText } from '../lib/chapters'
 import { QuizRunner } from './quiz'
 
-const elapsed = (t: { startedAt?: number; accMs: number }, now = Date.now()) => t.accMs + (t.startedAt ? now - t.startedAt : 0)
-const clock = (ms: number) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${String(Math.floor((s % 3600) / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}` }
-// A timer left running overnight is capped: you confirm the minutes before they're logged.
-const CAP_MIN = 8 * 60
 /** "a, b, c and 4 more". */
 const few = (xs: string[], n = 5) => (xs.length > n ? `${xs.slice(0, n).join(', ')} and ${xs.length - n} more` : xs.join(', '))
-const STEP_NAME: Record<Step, string> = { review: 'Review', study: 'Study', quiz: 'Quiz', math: 'Math', recap: 'Done' }
+const STEP_NAME: Record<Step, string> = { review: 'Review', study: 'Read', quiz: 'Quiz', math: 'Math', recap: 'Done' }
 
 export function SessionScreen() {
   const l = live.use()
@@ -45,7 +42,7 @@ export function SessionScreen() {
         <QuizRunner key="review" title="Weak-topic review" questions={l.review} mode="review" session={l.id}
           onDone={(r) => { patchRec({ review: { n: r.n, correct: r.correct } }); nextStep() }} />
       )}
-      {l.step === 'study' && <StudyStep />}
+      {l.step === 'study' && <ReadStep />}
       {l.step === 'quiz' && (
         <QuizRunner key={`quiz-${l.quiz.length}`} title={l.kind === 'mock' ? 'Mock exam' : l.kind === 'practice' ? `Practice: ${topic(l.topic ?? '')?.name ?? ''}` : 'Quiz'} questions={l.quiz}
           mode={l.kind === 'mock' ? 'mock' : l.kind === 'practice' ? 'practice' : 'quiz'} timed={l.kind === 'mock'} endsAt={l.endsAt} session={l.id}
@@ -57,80 +54,57 @@ export function SessionScreen() {
       )}
       {l.step === 'recap' && <Recap />}
       {l.step !== 'recap' && l.kind === 'daily' && (
-        <button class="link press skip" onClick={() => nextStep()}>Skip {l.step === 'study' ? 'study' : 'this step'}</button>
+        <button class="link press skip" onClick={() => nextStep()}>Skip {l.step === 'study' ? 'reading' : 'this step'}</button>
       )}
     </div>
   )
 }
 
-function StudyStep() {
-  const { blocks, v } = useLive()
-  const t = timer.use()
-  const day = today.use()
-  const [, tick] = useState(0)
-  const [confirm, setConfirm] = useState<number | null>(null)
-  useEffect(() => { const i = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(i) }, [])
-  const track: Track = t?.track ?? live.get()?.track ?? suggestTrack(blocks)
-  const ms = t ? elapsed(t) : 0
-  const running = !!t?.startedAt
-  const planned = blocks.filter((b) => b.track === track).reduce((s, b) => s + b.minutes, 0)
-  const setTrack = (tr: Track) => setTimer({ track: tr, accMs: t?.accMs ?? 0, startedAt: t?.startedAt })
-  const startStop = () => {
-    const now = Date.now()
-    if (running) setTimer({ track, accMs: elapsed(t!, now) })
-    else setTimer({ track, accMs: t?.accMs ?? 0, startedAt: now })
-  }
-  const finish = () => {
-    if (t?.startedAt) setTimer({ track, accMs: elapsed(t) })
-    setConfirm(Math.min(CAP_MIN, Math.max(1, Math.round(ms / 60000))))
-  }
-  const log = () => {
-    if (confirm == null) return
-    addLog(day, confirm, track, 'timer')
-    setTimer(null)
-    patchRec({ studyMin: (live.get()?.rec.studyMin ?? 0) + confirm })
-    setConfirm(null)
-    goStep('quiz')
-  }
+/** Today's reading: where to get to in each course, and a tick for each chapter finished. */
+function ReadStep() {
+  const { blocks, state } = useLive()
+  const courseMin = state.facts['course.hours'].value * 60
+  const ts = targets(blocks, state.courses, state.logs, courseMin)
+  const prep = blocks.some((b) => b.track === 'prep')
   return (
     <>
-      <p class="muted">{blocks.length ? <>Planned now: {blocks.map((b) => `${b.track === 'final' ? `${trackName(b.course!)} final` : trackName(b.track)} ${fmtMin(b.minutes)}`).join(' · ')}.</> : 'Nothing planned now: extra time moves your dates in.'}{v && v.doneToday > 0 ? ` Logged today: ${fmtMin(v.doneToday)}.` : ''} Study in Easy2Pass with the timer on, then Finish.</p>
-      <Seg label="Studying" value={track} onChange={setTrack} options={TRACKS} />
-      <div class="card hero tcenter" aria-label="Timer">
-        <div class="clock" role="timer" aria-live="off">{clock(ms)}</div>
-        <p class="muted">{trackName(track)}{planned ? ` · ${fmtMin(planned)} planned` : ''}{running ? ' · running, even if you close the app' : ms ? ' · paused' : ''}</p>
-      </div>
-      {confirm != null ? (
-        <div class="card card-pad stack" aria-label="Confirm time">
-          <div class="between"><b>Log {trackName(track)}</b><Stepper label="minutes to log" value={confirm} min={1} max={CAP_MIN} step={5} fmt={fmtMin} onChange={setConfirm} /></div>
-          <div class="row">
-            <button class="btn btn-quiet grow press" onClick={() => setConfirm(null)}>Back</button>
-            <button class="btn btn-primary grow press" onClick={log}>Log it</button>
+      <section class="card today" aria-label="Today's reading">
+        <span class="label">Today’s reading</span>
+        {ts.length ? ts.map((t) => (
+          <div class="stack" style={{ gap: '2px' }}>
+            <b>{COURSES.find((c) => c.id === t.course)!.short}</b>
+            <span>{targetText(t, state.courses[t.course])}</span>
           </div>
-        </div>
-      ) : (
-        <div class="stack">
-          <button class="btn btn-primary btn-big press" onClick={startStop}>{running ? <><Icon.pause />Pause</> : <><Icon.play />{ms ? 'Resume' : 'Start the timer'}</>}</button>
-          <div class="row">
-            <button class="btn btn-quiet grow press" disabled={ms < 30000} onClick={finish}><Icon.check />Finish and log</button>
-            {ms > 0 && !running && <button class="btn btn-danger btn-sm press" onClick={() => { if (window.confirm('Discard this timer?')) setTimer(null) }}>Discard</button>}
-          </div>
-        </div>
-      )}
+        )) : <p>{prep ? 'Exam-prep day: the quiz and the math warm-up are today’s study.' : 'No reading planned today. Reading ahead moves your dates in.'}</p>}
+      </section>
+      <div class="setgroup">{(ts.length ? ts.map((t) => t.course) : COURSES.map((c) => c.id)).map((id) => <ChapterRow id={id} />)}</div>
+      <p class="muted small">Read in Easy2Pass, tick each chapter as you finish it, then take the quiz.</p>
+      <button class="btn btn-primary btn-big press" onClick={() => goStep('quiz')}>Go to the quiz</button>
     </>
   )
 }
 
 function Recap() {
   const l = live.use()!
-  const { state, today: day, proj, plan, v } = useLive()
+  const { state, today: day, proj, plan, v, blocks } = useLive()
+  const courseMinutes = state.facts['course.hours'].value * 60
   const list = attemptsStore.use()
   const s = study(list, day, state.facts, state.courses)
   const mine = list.filter((a) => a.session === l.id)
   const nowWeak = activeWeak(s.weak).map((w) => w.topic)
   const fresh = nowWeak.filter((t) => !l.weakBefore.includes(t))
   const cleared = l.weakBefore.filter((t) => !nowWeak.includes(t))
-  useEffect(() => { patchRec({ newWeak: fresh, cleared }) }, [])
+  const before = state.logs.filter((x) => x.at < l.at)
+  const chaptersToday = COURSES.reduce((a, c) => a + chaptersDone(state.logs, state.courses[c.id], courseMinutes) - chaptersDone(before, state.courses[c.id], courseMinutes), 0)
+  useEffect(() => {
+    patchRec({ newWeak: fresh, cleared })
+    // In the exam-prep phase there's no reading to tick: a finished daily session counts as today's prep.
+    if (l.kind === 'daily' && !l.rec.prepLogged && courseworkMin(state) >= courseMinutes * 3) {
+      const planned = blocks.filter((b) => b.track === 'prep').reduce((a, b) => a + b.minutes, 0)
+      addLog(day, planned || 60, 'prep', 'manual')
+      patchRec({ prepLogged: true })
+    }
+  }, [])
   const exam = s.odds[0]
   const need = state.facts['course.hours'].value * 60 * 3
   const next = nextLicensing(licensingSteps(state.admin, state.courses, proj.ok ? proj : undefined))
@@ -142,7 +116,7 @@ function Recap() {
     <section class="recap stack" aria-label="Recap">
       <h2 class="h2">{l.kind === 'mock' ? 'Mock exam done' : 'Session done'}</h2>
       <div class="stats">
-        {l.kind === 'daily' && r.studyMin > 0 && <div class="stat"><b class="num">{fmtMin(r.studyMin)}</b><span>Studied</span></div>}
+        {l.kind === 'daily' && chaptersToday > 0 && <div class="stat"><b class="num">{chaptersToday}</b><span>Chapter{chaptersToday === 1 ? '' : 's'}</span></div>}
         {r.review && <div class="stat"><b class="num">{r.review.correct}/{r.review.n}</b><span>Review</span></div>}
         {r.quiz && <div class="stat"><b class="num">{r.quiz.correct}/{r.quiz.n}</b><span>{l.kind === 'mock' ? `Score ${pct(r.quiz.correct / Math.max(1, r.quiz.n))}` : 'Quiz'}</span></div>}
         {r.math && <div class="stat"><b class="num">{r.math.correct}/{r.math.n}</b><span>Math</span></div>}

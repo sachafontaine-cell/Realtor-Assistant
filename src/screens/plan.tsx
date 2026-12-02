@@ -1,10 +1,11 @@
 // The Master Plan in three sections: Dates (milestones now vs the locked plan, week by week,
 // versions), Courses (hours, finals, certificates, study log) and Licensing (steps and rules).
 import { useState } from 'preact/hooks'
-import { addLog, plans, removeLog, savePlan, setCourse, state as getState } from '../lib/data'
+import { plans, removeLog, savePlan, setChaptersDone, setCourse, state as getState } from '../lib/data'
 import { diffDays, fmtDay, fmtMin, fmtShift, fmtShort, hrs, type Day } from '../lib/days'
 import { COURSES, trackName, type CourseId, type MilestoneId, type PlanVersion } from '../lib/model'
-import { makePlan, minutesFor, weeks } from '../lib/plan'
+import { makePlan, weeks } from '../lib/plan'
+import { chapterCount, chapterLabel, chaptersDone } from '../lib/chapters'
 import { milestonesOf, whySetBy, type Projection } from '../lib/schedule'
 import { useLive } from '../lib/live'
 import { close, go, isOpen, open, overlays, route } from '../lib/nav'
@@ -87,13 +88,13 @@ export function PlanScreen() {
 
       {tab === 'courses' && <>
         {COURSES.map((c) => <CourseCard id={c.id} proj={proj.ok ? proj : undefined} />)}
-        <p class="setnote">Hours are your own log. DRE counts Easy2Pass’s: tap a course → Match Easy2Pass if they differ.</p>
+        <p class="setnote">Tap a course to tick chapters, enter its chapter titles, or record the final and certificate.</p>
         <section class="section" aria-label="Study log">
-          <span class="label">Study log</span>
+          <span class="label">Activity</span>
           <div class="setgroup">
             {state.logs.length ? [...state.logs].reverse().slice(0, 12).map((l) => (
               <div class="setrow">
-                <span class="grow"><b>{trackName(l.track)}</b> · {fmtMin(l.minutes)}<br /><span class="muted small">{fmtDay(l.day)}{l.how === 'before' ? ' · before the plan' : l.how === 'timer' ? ' · timer' : ''}</span></span>
+                <span class="grow"><b>{trackName(l.track)}</b> · {l.how === 'chapter' ? 'chapters' : l.track === 'prep' ? 'exam prep' : 'hours'} ({fmtMin(l.minutes)})<br /><span class="muted small">{fmtDay(l.day)}{l.how === 'before' ? ' · before the plan' : ''}</span></span>
                 <button class="iconbtn press" aria-label={`Delete ${trackName(l.track)} ${fmtMin(l.minutes)} on ${fmtDay(l.day)}`} onClick={() => { if (confirm('Delete this entry?')) removeLog(l.id) }}><Icon.trash /></button>
               </div>
             )) : <p class="empty">Nothing logged yet.</p>}
@@ -113,14 +114,15 @@ function CourseCard({ id, proj }: { id: CourseId; proj?: Projection }) {
   const { state } = useLive()
   const c = state.courses[id]
   const need = state.facts['course.hours'].value * 60
-  const min = c.final === 'passed' ? Math.max(need, minutesFor(state.logs, id)) : minutesFor(state.logs, id)
+  const n = chapterCount(c)
+  const done = chaptersDone(state.logs, c, need)
   const name = COURSES.find((x) => x.id === id)!.name
   const opens = proj?.eligible[id]
   return (
     <button class="card card-pad course press" style={{ textAlign: 'left' }} onClick={() => open({ kind: 'course', arg: id })} aria-label={`${name}: details`}>
       <div class="between"><b>{name}</b><Icon.chev /></div>
-      <div class="between"><span class="muted num">{hrs(Math.min(min, need))}/{hrs(need)} h</span><span class="muted num">{Math.round((Math.min(min, need) / need) * 100)}%</span></div>
-      <div class="bar"><span style={{ width: `${Math.min(100, (min / need) * 100)}%` }} /></div>
+      <div class="between"><span class="muted num">{done}/{n} chapters{c.chapters?.length ? '' : ' (estimate)'}</span><span class="muted num">{Math.round((done / n) * 100)}%</span></div>
+      <div class="bar"><span style={{ width: `${(done / n) * 100}%` }} /></div>
       <div class="meta">
         {c.final === 'passed' ? <span class="chip ok"><Icon.check />Final passed{c.finalOn ? ` ${fmtShort(c.finalOn)}` : ''}{c.finalScore ? ` · ${c.finalScore}%` : ''}</span>
           : c.final === 'failed' ? <span class="chip red">Final to retake</span>
@@ -135,15 +137,33 @@ function CourseCard({ id, proj }: { id: CourseId; proj?: Projection }) {
 function CourseSheet({ id }: { id: CourseId }) {
   const { state, today } = useLive()
   const c = state.courses[id]
-  const logged = minutesFor(state.logs, id)
-  const [provider, setProvider] = useState(Math.round((logged / 60) * 2) / 2)
-  const match = () => { const diff = Math.round(provider * 60 - logged); if (diff) addLog(today, diff, id, 'manual') }
+  const need = state.facts['course.hours'].value * 60
+  const n = chapterCount(c)
+  const done = chaptersDone(state.logs, c, need)
+  const [names, setNames] = useState((c.chapters ?? []).join('\n'))
+  const saveNames = () => {
+    const list = names.split('\n').map((x) => x.replace(/^\s*(chapter|ch\.?|lesson|unit)?\s*\d+\s*[:.)-]?\s*/i, '').trim()).filter(Boolean)
+    setCourse(id, { chapters: list.length ? list : undefined })
+  }
   return (
     <Sheet title={COURSES.find((x) => x.id === id)!.name}>
-      <div class="setgroup">
-        <div class="setrow"><span class="grow"><b>Match Easy2Pass</b><br /><span class="muted">Your log: {hrs(logged)} h</span></span><Stepper label="Easy2Pass hours" value={provider} max={45} step={0.5} fmt={(v) => `${v} h`} onChange={setProvider} /></div>
-        <button class="setrow press" disabled={Math.round(provider * 60) === logged} onClick={match}><Icon.check /><span class="grow">Set my log to {provider} h</span></button>
+      <span class="label">Chapters · {done} of {n} done</span>
+      <div class="setgroup chlist">
+        {Array.from({ length: n }, (_, i) => i + 1).map((k) => (
+          <button class={`setrow press${k <= done ? ' on' : ''}`} aria-pressed={k <= done} onClick={() => setChaptersDone(id, k <= done ? k - 1 : k)}>
+            <span class="mark">{k <= done && <Icon.check />}</span><span class="grow">{chapterLabel(c, k)}</span>
+          </button>
+        ))}
       </div>
+      <p class="setnote">Tap a chapter to mark it and every one before it done; tap a done one to undo from there. Match Easy2Pass any time.</p>
+      {!c.chapters?.length && (
+        <div class="setgroup"><div class="setrow"><span class="grow"><b>Number of chapters</b><br /><span class="muted small">Until the chapter list is in</span></span><Stepper label="number of chapters" value={n} min={1} max={40} onChange={(v) => setCourse(id, { chapterCount: v })} /></div></div>
+      )}
+      <details class="setgroup" style={{ padding: '10px 14px' }}>
+        <summary class="strong">Chapter titles</summary>
+        <textarea class="field" style={{ height: '140px', padding: '10px', marginTop: '8px' }} aria-label="Chapter titles, one per line" placeholder="One per line, in order" value={names} onInput={(e) => setNames((e.target as HTMLTextAreaElement).value)} />
+        <button class="btn btn-quiet btn-sm press" style={{ marginTop: '8px' }} onClick={saveNames}>Save titles</button>
+      </details>
       <span class="label">Final exam</span>
       <Seg label="Final" value={c.final} onChange={(v) => setCourse(id, { final: v, finalOn: v === 'pending' ? undefined : c.finalOn ?? today })} options={[['pending', 'Not yet'], ['passed', 'Passed'], ['failed', 'Retake']]} />
       {c.final === 'passed' && (

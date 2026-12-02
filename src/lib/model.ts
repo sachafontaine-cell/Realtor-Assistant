@@ -47,6 +47,9 @@ export interface CourseRec {
   finalScore?: number
   cert: boolean
   certOn?: Day
+  /** Chapter titles from the course (when known); otherwise `chapterCount` numbered chapters. */
+  chapters?: string[]
+  chapterCount?: number
 }
 export const defaultCourses = (): Record<CourseId, CourseRec> =>
   Object.fromEntries(COURSES.map((c) => [c.id, { id: c.id, final: 'pending', cert: false }])) as Record<CourseId, CourseRec>
@@ -58,7 +61,8 @@ export interface LogRec {
   at: number
   minutes: number
   track: Track
-  how: 'timer' | 'manual' | 'before'
+  /** 'chapter': a chapter marked done (worth its share of the course hours). */
+  how: 'chapter' | 'timer' | 'manual' | 'before'
 }
 
 export type AdminId = 'enroll' | 'livescan' | 'courses' | 'certs' | 'apply' | 'authorized' | 'booked' | 'exam' | 'license' | 'broker'
@@ -104,8 +108,6 @@ export interface PlanVersion {
   milestones: Partial<Record<MilestoneId, Day>>
 }
 
-/** A running study timer survives closing the app. */
-export interface TimerState { track: Track; startedAt?: number; accMs: number }
 
 /** A practice question (never a copy of a real exam or provider question bank). */
 export interface Question {
@@ -156,4 +158,5 @@ export interface SessionRec {
   math?: { n: number; correct: number }
   newWeak?: string[]
   cleared?: string[]
+  prepLogged?: boolean
 }

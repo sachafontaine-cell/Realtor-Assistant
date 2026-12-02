@@ -293,3 +293,20 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .weak { text-align: left; width: 100%; }
 .weak > svg { width: 18px; height: 18px; color: var(--muted); }
 .rulesrow { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+.chrow { display: flex; align-items: center; gap: 10px; padding: 10px 12px 10px 14px; border-bottom: 1px solid var(--line); }
+.chrow:last-child { border-bottom: 0; }
+.chlist .mark { width: 22px; height: 22px; border-radius: 11px; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.chlist .mark svg { width: 14px; height: 14px; }
+.chlist .on .mark { background: var(--success); border-color: var(--success); color: var(--surface); }
+.chlist .on .grow { color: var(--muted); }
+.facts { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 16px; line-height: 1.45; }
+.kv { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 12px 10px 14px; border-bottom: 1px solid var(--line); font-size: 15px; }
+.kv:last-child { border-bottom: 0; }
+.kv b { font-weight: 700; }
+.cramtopic { text-align: left; display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.facts.small { font-size: 14px; gap: 4px; }
+@media print {
+  .noprint, .tabbar { display: none !important; }
+  html, body, #app, .shell, .main { height: auto !important; overflow: visible !important; background: #fff !important; color: #000 !important; }
+  .card, .setgroup { break-inside: avoid; border-color: #ccc !important; background: #fff !important; }
+}

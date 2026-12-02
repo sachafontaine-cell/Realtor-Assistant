@@ -7,6 +7,8 @@ import { catName, topic } from '../lib/content'
 import type { Attempt, Question } from '../lib/model'
 import { uid } from '../lib/store'
 import { Icon, Switch } from '../ui'
+import { isOpen, open, overlays } from '../lib/nav'
+import { TopicSheet } from './topic'
 
 export interface QuizResult { n: number; correct: number; attempts: Attempt[] }
 
@@ -21,6 +23,7 @@ export function QuizRunner({ questions, mode, session, timed, endsAt, onDone, ti
   const [done, setDone] = useState<Attempt[]>([])
   const [, tick] = useState(0)
   const exam = mode === 'mock'
+  overlays.use()
   useEffect(() => { if (!endsAt) return; const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t) }, [endsAt])
   const left = endsAt ? Math.max(0, endsAt - Date.now()) : 0
   useEffect(() => { if (endsAt && left <= 0 && done.length < questions.length) finish(done) }, [left])
@@ -83,9 +86,11 @@ export function QuizRunner({ questions, mode, session, timed, endsAt, onDone, ti
               {q.tip && <span class="tip">{q.tip}</span>}
             </div>
           )}
+          {(!right || !sure) && <button class="btn btn-quiet btn-sm press" onClick={() => open({ kind: 'topic', arg: q.topic })}>Review this topic</button>}
           <div class="actionbar"><button class="btn btn-primary press" onClick={() => next()}>{i + 1 >= questions.length ? 'Done' : 'Next question'}</button></div>
         </div>
       )}
+      {isOpen('topic') && <TopicSheet id={isOpen('topic')!.arg!} />}
     </section>
   )
 }

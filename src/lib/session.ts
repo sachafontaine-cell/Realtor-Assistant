@@ -1,5 +1,5 @@
 // Today's session, built from the locked plan (never changing it), in the brief's order:
-// due weak-topic review → today's coursework (timer) → weighted quiz → math warm-up → recap.
+// due weak-topic review → today's reading (chapter targets) → weighted quiz → math warm-up → recap.
 // While you study, the AI (if a key is set) writes fresh questions for topics that ran short.
 import { attempts, bank, saveQuestions, saveSession, settings, today } from './data'
 import { createStore, uid } from './store'

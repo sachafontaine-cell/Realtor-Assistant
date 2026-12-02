@@ -3,8 +3,9 @@ import { createStore, uid } from './store'
 import { del, put, readAll } from './db'
 import { dayKey, type Day } from './days'
 import { defaultFacts } from './facts'
-import { defaultCourses, defaultProfile, defaultSettings, type AdminId, type AdminRec, type Attempt, type CourseId, type CourseRec, type Fact, type FactKey, type LogRec, type PlanVersion, type Profile, type Question, type SessionRec, type Settings, type TimerState, type Track } from './model'
+import { defaultCourses, defaultProfile, defaultSettings, type AdminId, type AdminRec, type Attempt, type CourseId, type CourseRec, type Fact, type FactKey, type LogRec, type PlanVersion, type Profile, type Question, type SessionRec, type Settings, type Track } from './model'
 import { SEED } from './seed'
+import { chapterCount, perChapter } from './chapters'
 import type { State } from './plan'
 
 export const settings = createStore<Settings>(defaultSettings())
@@ -12,7 +13,6 @@ export const profile = createStore<Profile>(defaultProfile())
 export const courses = createStore<Record<CourseId, CourseRec>>(defaultCourses())
 export const admin = createStore<Partial<Record<AdminId, AdminRec>>>({})
 export const facts = createStore<Record<FactKey, Fact>>(defaultFacts())
-export const timer = createStore<TimerState | null>(null)
 export const logs = createStore<LogRec[]>([])
 export const plans = createStore<PlanVersion[]>([])
 /** Questions written by the AI (the starter bank is in seed.ts). */
@@ -49,8 +49,6 @@ export async function load() {
   const base = defaultFacts()
   for (const key of Object.keys(saved) as FactKey[]) if (saved[key].history?.length) base[key] = saved[key]
   facts.set(base)
-  const t = (k.timer as TimerState | null | undefined) ?? null
-  timer.set(t && (t.track as string) === 'finance' ? { ...t, track: 'legal' } : t)
   logs.set(ls.map(([, l]) => ((l.track as string) === 'finance' ? (put('logs', l.id, { ...l, track: 'legal' }), { ...l, track: 'legal' as const }) : l)).sort((a, b) => a.at - b.at))
   plans.set(ps.map(([, p]) => {
     const m = p.milestones as Record<string, string>
@@ -100,10 +98,6 @@ export function setFact(f: Fact) {
   facts.set(next)
   put('kv', 'facts', next)
 }
-export function setTimer(t: TimerState | null) {
-  timer.set(t)
-  put('kv', 'timer', t)
-}
 
 export function addLog(day: Day, minutes: number, track: Track, how: LogRec['how']): LogRec {
   const l: LogRec = { id: uid(), day, at: Date.now(), minutes: Math.round(minutes), track, how }
@@ -137,4 +131,27 @@ export function addAttempt(a: Attempt) {
 export function saveSession(s: SessionRec) {
   sessions.set({ ...sessions.get(), [s.id]: s })
   put('sessions', s.id, s)
+}
+
+/**
+ * Sets how many chapters of a course are done. Going up adds a "chapter" entry for today worth
+ * those chapters' share of the course hours; going down removes the latest chapter entries
+ * (or, for hours entered another way, records a correction).
+ */
+export function setChaptersDone(id: CourseId, k: number) {
+  const c = courses.get()[id]
+  const courseMin = facts.get()['course.hours'].value * 60
+  const per = perChapter(c, courseMin)
+  const target = Math.max(0, Math.min(chapterCount(c), k)) * per
+  const have = logs.get().filter((l) => l.track === id).reduce((s, l) => s + l.minutes, 0)
+  let diff = Math.round(target - have)
+  if (Math.abs(diff) < 1) return
+  if (diff > 0) { addLog(today.get(), diff, id, 'chapter'); return }
+  for (const l of [...logs.get()].reverse()) {
+    if (diff >= 0) break
+    if (l.track !== id || l.how !== 'chapter' || l.minutes > -diff + 0.5) continue
+    removeLog(l.id)
+    diff += l.minutes
+  }
+  if (diff <= -1) addLog(today.get(), diff, id, 'manual')
 }

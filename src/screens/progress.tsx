@@ -12,6 +12,7 @@ import { startMock, startPractice } from '../lib/session'
 import { weeks } from '../lib/plan'
 import { nextStep, steps } from '../lib/admin'
 import { Icon, Pace, Seg, Sheet } from '../ui'
+import { TopicSheet } from './topic'
 
 export function Odds({ t }: { t: TestOdds }) {
   const l = t.l
@@ -55,8 +56,9 @@ export function Progress() {
 
       <div class="row">
         <button class="btn btn-secondary grow press" onClick={() => { startMock(); go('session') }}><Icon.clock />Mock exam</button>
-        <button class="btn btn-quiet grow press" onClick={() => open({ kind: 'review' })}>Weekly review</button>
+        <button class="btn btn-secondary grow press" onClick={() => go('cram')}><Icon.plan />Cram sheet</button>
       </div>
+      <button class="link press" style={{ alignSelf: 'flex-start' }} onClick={() => open({ kind: 'review' })}>Weekly review</button>
       <p class="setnote">Mock: {s.state.settings.mockSize} questions, timed like the real exam.{lastMock ? ` Last: ${pct(lastMock.score)} on ${fmtShort(new Date(lastMock.at).toISOString().slice(0, 10))}.` : ''}</p>
 
       <section class="section" aria-label="Categories">
@@ -82,20 +84,21 @@ export function Progress() {
         <Seg label="Weak topic filter" value={filter} onChange={(v) => { setFilter(v); setMore(false) }} options={[['active', `To work on · ${activeWeak(s.weak).length}`], ['retired', `Cleared · ${s.weak.filter((w) => w.status === 'retired').length}`]]} />
         <div class="setgroup">
           {shown.length ? shown.map((w) => (
-            <button class="weak press" onClick={() => { startPractice(w.topic); go('session') }} aria-label={`Practice ${topic(w.topic)?.name ?? w.topic}`}>
+            <button class="weak press" onClick={() => open({ kind: 'topic', arg: w.topic })} aria-label={`Review ${topic(w.topic)?.name ?? w.topic}`}>
               <span class="grow">
                 <b>{topic(w.topic)?.name ?? w.topic}</b>{w.status === 'reactivated' && <span class="chip red" style={{ marginLeft: 6 }}>Back</span>}<br />
                 <span class="muted small">{catName(w.cat)} · {w.nextReview <= s.today ? 'review due' : `review ${fmtShort(w.nextReview)}`}</span>
               </span>
               <span class="dots5" aria-hidden="true">{w.recent.map((x) => <i class={x ? 'y' : 'n'} />)}</span>
-              <Icon.play />
+              <Icon.chev />
             </button>
           )) : <p class="empty">{filter === 'active' ? (s.attempts.length ? 'No weak topics right now.' : 'Weak topics appear after your first quiz.') : 'None cleared yet.'}</p>}
         </div>
         {list.length > 5 && <button class="link press" onClick={() => setMore(!more)}>{more ? 'Show top 5' : `Show all ${list.length}`}</button>}
-        <p class="setnote">Tap a topic to practice it. Ranked by exam weight and recent misses; cleared after 4 of the last 5 right across 2 sessions.</p>
+        <p class="setnote">Tap a topic to review it and practice it. Ranked by exam weight and recent misses; cleared after 4 of the last 5 right across 2 sessions.</p>
       </section>
       {isOpen('review') && <WeeklyReview />}
+      {isOpen('topic') && <TopicSheet id={isOpen('topic')!.arg!} />}
     </main>
   )
 }
