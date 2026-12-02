@@ -165,12 +165,16 @@ describe('question selection', () => {
 describe('AI questions are checked before use', () => {
   const good = { topic: 'agency.dual', stem: 'Two agents of one brokerage represent both sides. This is:', options: ['Dual agency', 'Subagency', 'No agency', 'Illegal'], answer: 0, explain: 'One brokerage on both sides is dual agency.', why: ['', 'a', 'b', 'c'], tip: 'One brokerage, both sides.', difficulty: 2 }
   it('keeps a well-formed question', () => { expect(parseQuestion(good, ['agency.dual'])?.cat).toBe('agency') })
+  it('allows DRE-style "all of the above" only as the last option', () => {
+    expect(parseQuestion({ ...good, options: ['Dual agency', 'Subagency', 'No agency', 'All of the above'] }, ['agency.dual'])?.options[3]).toBe('All of the above.')
+  })
   it('rejects bad shapes, unknown topics and filler options', () => {
     expect(parseQuestion({ ...good, topic: 'own.title' }, ['agency.dual'])).toBeNull()
     expect(parseQuestion({ ...good, options: ['a', 'b', 'c'] }, ['agency.dual'])).toBeNull()
     expect(parseQuestion({ ...good, answer: 4 }, ['agency.dual'])).toBeNull()
     expect(parseQuestion({ ...good, options: ['A', 'a', 'c', 'd'] }, ['agency.dual'])).toBeNull()
-    expect(parseQuestion({ ...good, options: ['Dual agency', 'Subagency', 'No agency', 'All of the above'] }, ['agency.dual'])).toBeNull()
+    expect(parseQuestion({ ...good, options: ['All of the above', 'Subagency', 'No agency', 'Dual agency'] }, ['agency.dual'])).toBeNull()
+    expect(parseQuestion({ ...good, options: ['Dual agency', 'Subagency', 'Both a and b', 'No agency'] }, ['agency.dual'])).toBeNull()
     expect(parseQuestion('nope', ['agency.dual'])).toBeNull()
   })
 })

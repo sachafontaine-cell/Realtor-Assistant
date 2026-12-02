@@ -10,6 +10,8 @@ export interface Outline {
   chapters: [string, number][]
   /** First page after the last chapter (glossary). */
   end: number
+  /** PDF pages before printed page 1 (cover, contents): PDF page = printed page + offset. */
+  offset: number
 }
 
 export const OUTLINES: Partial<Record<CourseId, Outline>> = {
@@ -18,6 +20,7 @@ export const OUTLINES: Partial<Record<CourseId, Outline>> = {
     edition: 'Second Edition, Realty Publications (legal editing through October 2019)',
     url: 'https://csre-exams.herokuapp.com/textbooks/Real_Estate_Principles_Textbook.pdf',
     end: 585,
+    offset: 10,
     chapters: [
     ["Real estate licensing and endorsement", 1],
     ["Agency: authority to represent others", 21],
@@ -112,6 +115,7 @@ export const OUTLINES: Partial<Record<CourseId, Outline>> = {
     edition: 'Eighth Edition, Realty Publications (legal editing through January 2023)',
     url: 'https://csre-exams.herokuapp.com/textbooks/Real_Estate_Practice_Textbook.pdf',
     end: 563,
+    offset: 9,
     chapters: [
       ["Brokerage activities: agent of the agent", 1],
       ["An agent's perception of riches", 13],
@@ -176,6 +180,7 @@ export const OUTLINES: Partial<Record<CourseId, Outline>> = {
     edition: 'Sixth Edition, Realty Publications (legal editing through February 2016)',
     url: 'https://csre-exams.herokuapp.com/textbooks/Legal_Aspects_Real_Estate__Textbook.pdf',
     end: 458,
+    offset: 6,
     chapters: [
       ["California real estate law", 1],
       ["Understanding the court system", 11],

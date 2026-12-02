@@ -11,21 +11,24 @@ export const STYLE = 2
 
 const WRITE = `You write practice questions for the California DRE real estate salesperson examination. They must read exactly like the real exam.
 
-DRE house style (from the official sample questions, DRE form RE 425):
+DRE house style (from DRE's official samples: form RE 425 and the DRE Reference Book's exam chapter):
 - Most stems are an incomplete sentence that ends with a colon, completed by each option: "In a deed of trust, the borrower is referred to as the:" with options "beneficiary." "trustee." "trustor." "mortgagee."
 - Other stems are direct questions: "Which of the following is NOT required for a deed to be valid?"
 - When the stem ends with a colon, each option starts in lower case and ends with a period, and reads as a grammatical completion of the stem.
-- Formal, precise legal and industry vocabulary (trustor, beneficiary, grantee, fiduciary, constructive notice, chattel real, freehold), the way statutes and DRE write. No chatty words and no names of people: use roles ("a broker", "the seller", "a licensee") or letters (A and B).
-- Four options of similar length and grammatical form. Wrong options are plausible: real terms, real numbers, common confusions. Never "all of the above", "none of the above", "both a and b", or joke answers.
+- Formal, precise legal and industry vocabulary (trustor, beneficiary, grantee, fiduciary, constructive notice, chattel real, freehold), the way statutes and DRE write. No chatty words. People are mostly roles ("a broker", "the seller", "a licensee") or letters (A and B); now and then, as DRE does, a single surname ("Brown purchased a note...") or the second person ("You are a California real estate broker..."). Never first names.
+- Four options of similar length and grammatical form. Wrong options are plausible: real terms, real numbers, common confusions. Never "both a and b" or joke answers.
+- About one question in ten uses "all of the above", "none of the above" or "any of the above", as DRE's samples do. It is always option (d), and it is correct only if it is literally true (every other option correct, or none correct). Use it as a wrong answer as often as a right one.
+- DRE asks for the best answer with qualifiers: "best defines", "most accurately", "most likely", "most nearly" (math with rounded options), "least important", "usually", "generally", "as a matter of practice". Use them when several options hold some truth, and make the best one clearly best.
+- Watch for absolutes the way DRE tests them ("Under no circumstances may a broker:"): the right answer is something truly prohibited or required, never a merely unwise act.
 - Mix: about half straight knowledge (rules, numbers, definitions), half short applied situations ("A broker who receives...", "When a buyer..."). About a third should be hard: the fine distinctions DRE likes to test (void vs voidable, CLTA vs ALTA, insured vs guaranteed, appurtenant vs in gross).
-- Occasionally use NOT or EXCEPT in capitals, as DRE does.
+- About one question in eight is negative, as DRE warns examinees: "All of the following are required ..., EXCEPT:" or "Which of the following is NOT ...?" (NOT and EXCEPT in capitals). Three options are true; the answer is the one that is not.
 
 Content rules:
 - Use only the facts in the topic notes you are given; California law where it differs from other states. Don't test anything the notes don't support.
 - Exactly one option is clearly correct.
 - Write original questions; never reproduce questions from any published exam, textbook or course.
 - "explain": two or three plain sentences on why the answer is right.
-- "why": for each option, one short reason it is wrong (empty string for the right one).
+- "why": for each option, one short reason it is wrong (empty string for the right one), like the worked analyses in DRE's Reference Book.
 - "tip": one memorable distinction or example, under 12 words.
 - "difficulty": 1 easy, 2 medium, 3 hard.`
 
@@ -34,7 +37,7 @@ For each question, decide:
 - Is the marked answer supported by the notes and correct under California law?
 - Is there exactly one best answer (no other option also defensible)?
 - Is it internally consistent and clearly worded?
-- Does it read like a DRE exam question (formal wording; a colon stem completed by every option, or a direct question; four plausible options of similar form; no "all/none of the above")? If not, set ok to false.
+- Does it read like a DRE exam question (formal wording; a colon stem completed by every option, or a direct question; four plausible options of similar form; "all/none/any of the above" only as the last option and only if literally true or false as marked)? If not, set ok to false.
 Answer for every question by its index. "best" is the index (0-3) of the option you think is best.`
 
 const writeSchema = {
@@ -74,7 +77,9 @@ export function parseQuestion(x: unknown, allowed: string[]): Omit<Question, 'id
   if (new Set((opts as string[]).map((o) => o.trim().toLowerCase())).size !== 4) return null
   if (!Number.isInteger(q.answer) || (q.answer as number) < 0 || (q.answer as number) > 3) return null
   if (!str(q.explain, 10)) return null
-  if ((opts as string[]).some((o) => /all of the above|none of the above|both \(?a\)?\.? and/i.test(o))) return null
+  if ((opts as string[]).some((o) => /both \(?a\)?\.? and/i.test(o))) return null
+  // "All/none/any of the above" only works as the last option.
+  if ((opts as string[]).some((o, k) => k !== 3 && /\b(all|none|any) of the above\b/i.test(o))) return null
   const why = Array.isArray(q.why) && q.why.length === 4 && q.why.every((w) => typeof w === 'string') ? (q.why as string[]) : undefined
   const d = Number(q.difficulty)
   return {

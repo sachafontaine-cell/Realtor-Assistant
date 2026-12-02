@@ -1,6 +1,6 @@
 // Marking chapters done (from Home, or after reading). Every change moves the projected dates.
-import { courses, facts, logs, setChaptersDone } from '../lib/data'
-import { chapterCount, chapterLabel, chaptersDone } from '../lib/chapters'
+import { courses, facts, logs, setBookmark, setChaptersDone } from '../lib/data'
+import { bookSpot, chapterCount, chapterLabel, chaptersDone } from '../lib/chapters'
 import { COURSES, type CourseId, type Track } from '../lib/model'
 import type { Block } from '../lib/schedule'
 import { close } from '../lib/nav'
@@ -28,11 +28,33 @@ export function ChapterRow({ id }: { id: CourseId }) {
   )
 }
 
+/** Opens the textbook where you left off (next chapter, or the page you saved), and saves that page. */
+export function BookRow({ id, save = true }: { id: CourseId; save?: boolean }) {
+  const cs = courses.use()
+  const ls = logs.use()
+  const f = facts.use()
+  const c = cs[id]
+  const spot = bookSpot(c, chaptersDone(ls, c, f['course.hours'].value * 60))
+  if (!spot) return null
+  const name = COURSES.find((x) => x.id === id)!.short
+  return (
+    <div class="bookrow">
+      <a class="btn btn-quiet btn-sm press" href={spot.url} target="_blank" rel="noopener" aria-label={`Open the ${name} textbook at page ${spot.page}`}><Icon.book />Open book · p. {spot.page}</a>
+      {save && (
+        <label class="muted small pagefield">Stopped at p.
+          <input class="field num" type="number" inputMode="numeric" min={1} placeholder="—" value={spot.why === 'your bookmark' ? c.page : ''} aria-label={`${name}: page you stopped at`}
+            onChange={(e) => setBookmark(id, Number((e.target as HTMLInputElement).value) || undefined)} />
+        </label>
+      )}
+    </div>
+  )
+}
+
 export function ChapterSheet() {
   return (
     <Sheet title="Chapters done">
-      <div class="setgroup">{COURSES.map((c) => <ChapterRow id={c.id} />)}</div>
-      <p class="setnote">Tick a chapter when you finish it in Easy2Pass. Each one counts as its share of the course’s 45 hours.</p>
+      <div class="setgroup">{COURSES.map((c) => <><ChapterRow id={c.id} /><BookRow id={c.id} /></>)}</div>
+      <p class="setnote">Tick a chapter when you finish it in the textbook or Easy2Pass. Each one counts as its share of the course’s 45 hours.</p>
       <button class="btn btn-quiet press" onClick={close}>Done</button>
     </Sheet>
   )

@@ -30,7 +30,22 @@ export interface Live {
   topic?: string
 }
 
-export const live = createStore<Live | null>(null)
+const KEY = 'ai-realtor.live'
+/** The session in progress, saved on the phone so closing the app (or opening the textbook) never loses your place. */
+function loadLive(): Live | null {
+  try {
+    const x = typeof localStorage === 'undefined' ? null : JSON.parse(localStorage.getItem(KEY) ?? 'null')
+    return x && typeof x.id === 'string' && Array.isArray(x.steps) && x.rec ? { ...x, gen: undefined } : null
+  } catch { return null }
+}
+export const live = createStore<Live | null>(loadLive())
+live.subscribe(() => {
+  try {
+    if (typeof localStorage === 'undefined') return
+    const l = live.get()
+    if (l) localStorage.setItem(KEY, JSON.stringify({ ...l, gen: undefined })); else localStorage.removeItem(KEY)
+  } catch { /* storage full or blocked: the session just won't resume */ }
+})
 const seed = () => Math.floor(Math.random() * 1e9)
 
 function setGen(busy: boolean, note: string) { const l = live.get(); if (l) live.set({ ...l, gen: { busy, note } }) }

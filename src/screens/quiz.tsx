@@ -2,7 +2,7 @@
 // the app never loses one. Practice mode explains every answer; exam mode (timed mocks) stays
 // silent until the end, like the real thing.
 import { useEffect, useState } from 'preact/hooks'
-import { addAttempt, today as todayStore } from '../lib/data'
+import { addAttempt, attempts as attemptsStore, today as todayStore } from '../lib/data'
 import { catName, topic } from '../lib/content'
 import type { Attempt, Question } from '../lib/model'
 import { uid } from '../lib/store'
@@ -15,18 +15,20 @@ export interface QuizResult { n: number; correct: number; attempts: Attempt[] }
 export function QuizRunner({ questions, mode, session, timed, endsAt, onDone, title }: {
   questions: Question[]; mode: Attempt['mode']; session: string; timed?: boolean; endsAt?: number; title: string; onDone: (r: QuizResult) => void
 }) {
-  const [i, setI] = useState(0)
+  // Answers already given in this session (the app was closed mid-quiz) count, and it resumes after them.
+  const [done, setDone] = useState<Attempt[]>(() => attemptsStore.get().filter((a) => a.session === session && a.mode === mode && questions.some((q) => q.id === a.q)))
+  const [i, setI] = useState(() => Math.max(0, Math.min(done.length, questions.length - 1)))
   const [pick, setPick] = useState<number | null>(null)
   const [sure, setSure] = useState(true)
   const [checked, setChecked] = useState(false)
   const [shownAt, setShownAt] = useState(Date.now())
-  const [done, setDone] = useState<Attempt[]>([])
   const [, tick] = useState(0)
   const exam = mode === 'mock'
   overlays.use()
   useEffect(() => { if (!endsAt) return; const t = setInterval(() => tick((n) => n + 1), 1000); return () => clearInterval(t) }, [endsAt])
   const left = endsAt ? Math.max(0, endsAt - Date.now()) : 0
   useEffect(() => { if (endsAt && left <= 0 && done.length < questions.length) finish(done) }, [left])
+  useEffect(() => { if (questions.length && done.length >= questions.length) finish(done) }, [])
 
   if (!questions.length) return <p class="empty">No questions available right now.</p>
   const q = questions[i]

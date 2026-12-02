@@ -12,7 +12,7 @@ import { profile } from '../lib/data'
 import { COURSES, trackName } from '../lib/model'
 import { whySetBy } from '../lib/schedule'
 import { Fleur, Icon, Pace } from '../ui'
-import { ChapterSheet } from './log'
+import { BookRow, ChapterSheet } from './log'
 import { chapterCount, chaptersDone, targets, targetText } from '../lib/chapters'
 
 export function Home() {
@@ -55,7 +55,7 @@ export function Home() {
           return (
             <div class={`block${b.track === 'final' ? ' final' : ''}`}>
               <span class="dot" />
-              <span class="grow">{b.track === 'final' ? <b>{trackName(b.course!)} final exam</b> : <><b>{trackName(b.track)}</b>{t && <><br /><span class="small">{targetText(t, state.courses[t.course])}</span></>}{b.track === 'prep' && <><br /><span class="small">Quiz, math and weak topics</span></>}</>}</span>
+              <span class="grow">{b.track === 'final' ? <b>{trackName(b.course!)} final exam</b> : <><b>{trackName(b.track)}</b>{t && <><br /><span class="small">{targetText(t, state.courses[t.course])}</span><BookRow id={t.course} save={false} /></>}{b.track === 'prep' && <><br /><span class="small">Quiz, math and weak topics</span></>}</>}</span>
               <span class="muted small num">~{fmtMin(b.minutes)}</span>
             </div>
           )

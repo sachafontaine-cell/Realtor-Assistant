@@ -2,7 +2,7 @@
 // a 15-question quiz, a 5-question math warm-up, and the recap. Mock exams
 // and one-topic practice use the same screen with fewer steps.
 import { useEffect, useState } from 'preact/hooks'
-import { addLog, attempts as attemptsStore } from '../lib/data'
+import { addLog, attempts as attemptsStore, today as todayStore } from '../lib/data'
 import { diffDays, fmtDay, fmtMin } from '../lib/days'
 import { COURSES } from '../lib/model'
 import { pct, study, useLive } from '../lib/live'
@@ -13,7 +13,7 @@ import { nextStep as nextLicensing, steps as licensingSteps } from '../lib/admin
 import { courseworkMin } from '../lib/plan'
 import { goStep, live, nextStep, patchRec, startDaily, type Step } from '../lib/session'
 import { Icon, Pace, Spinner } from '../ui'
-import { ChapterRow, suggestTrack } from './log'
+import { BookRow, ChapterRow, suggestTrack } from './log'
 import { chaptersDone, targets, targetText } from '../lib/chapters'
 import { QuizRunner } from './quiz'
 
@@ -24,7 +24,8 @@ const STEP_NAME: Record<Step, string> = { review: 'Review', study: 'Read', quiz:
 export function SessionScreen() {
   const l = live.use()
   const { blocks } = useLive()
-  useEffect(() => { if (!live.get()) startDaily(suggestTrack(blocks)) }, [])
+  // A saved session picks up where it stopped; yesterday's starts fresh.
+  useEffect(() => { const s = live.get(); if (!s || (s.kind === 'daily' && s.rec.day !== todayStore.get())) startDaily(suggestTrack(blocks)) }, [])
   if (!l) return null
   const close = () => { if (l.step === 'recap') live.set(null); go('home', undefined, true) }
   return (
@@ -77,8 +78,8 @@ function ReadStep() {
           </div>
         )) : <p>{prep ? 'Exam-prep day: the quiz and the math warm-up are today’s study.' : 'No reading planned today. Reading ahead moves your dates in.'}</p>}
       </section>
-      <div class="setgroup">{(ts.length ? ts.map((t) => t.course) : COURSES.map((c) => c.id)).map((id) => <ChapterRow id={id} />)}</div>
-      <p class="muted small">Read in Easy2Pass, tick each chapter as you finish it, then take the quiz.</p>
+      <div class="setgroup">{(ts.length ? ts.map((t) => t.course) : COURSES.map((c) => c.id)).map((id) => <><ChapterRow id={id} /><BookRow id={id} /></>)}</div>
+      <p class="muted small">The book opens at your next chapter, or at the page you saved. Tick each chapter as you finish it, then take the quiz.</p>
       <button class="btn btn-primary btn-big press" onClick={() => goStep('quiz')}>Go to the quiz</button>
     </>
   )

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { chapterLabel, chaptersDone, chapterWeights, minutesThrough, targets, targetText } from './chapters'
+import { bookSpot, chapterLabel, chaptersDone, chapterWeights, minutesThrough, targets, targetText } from './chapters'
 import { courses, logs, setChaptersDone, today } from './data'
 import type { CourseRec, LogRec } from './model'
 
@@ -26,6 +26,20 @@ describe('Principles textbook outline', () => {
     const t = targets([{ track: 'principles', minutes: 210 }], { principles: P } as never, [], 2700)[0]
     expect(t.to).toBeGreaterThan(2) // 210 min covers chapter 1 (94 min) and more
     expect(targetText(t, P)).toMatch(/^Finish chapters 1–\d+/)
+  })
+})
+
+describe('textbook link', () => {
+  const P: CourseRec = { id: 'principles', final: 'pending', cert: false }
+  it('opens at the next chapter, in PDF pages', () => {
+    expect(bookSpot(P, 0)).toMatchObject({ page: 1, url: expect.stringMatching(/#page=11$/) })
+    expect(bookSpot(P, 1)).toMatchObject({ page: 21, url: expect.stringMatching(/#page=31$/) })
+    expect(bookSpot({ ...P, id: 'legal' }, 1)?.url).toMatch(/Legal_Aspects.*#page=17$/)
+    expect(bookSpot({ ...P, id: 'practice' }, 28)?.url).toMatch(/#page=282$/)
+  })
+  it('uses a saved page only while it is inside the next chapter', () => {
+    expect(bookSpot({ ...P, page: 24 }, 1)).toMatchObject({ page: 24, why: 'your bookmark', url: expect.stringMatching(/#page=34$/) })
+    expect(bookSpot({ ...P, page: 24 }, 2)?.page).toBe(25)
   })
 })
 

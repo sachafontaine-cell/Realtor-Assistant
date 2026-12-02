@@ -139,6 +139,11 @@ export function saveSession(s: SessionRec) {
  * those chapters' share of the course hours; going down removes the latest chapter entries
  * (or, for hours entered another way, records a correction).
  */
+/** Saves the page you stopped at (0 or empty clears it). */
+export function setBookmark(id: CourseId, page: number | undefined) {
+  setCourse(id, { page: page && page > 0 ? Math.round(page) : undefined })
+}
+
 export function setChaptersDone(id: CourseId, k: number) {
   const c = courses.get()[id]
   const courseMin = facts.get()['course.hours'].value * 60

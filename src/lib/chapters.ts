@@ -55,6 +55,25 @@ export const chapterLabel = (c: CourseRec, i: number) => {
   const p = page(c, i)
   return t ? `Ch. ${i}: ${t}${p ? ` (p. ${p})` : ''}` : `Chapter ${i}`
 }
+export interface BookSpot {
+  url: string
+  /** Printed page to open at. */
+  page: number
+  /** "your bookmark" or the chapter it starts. */
+  why: string
+}
+
+/** Where to open the textbook: your saved page if it's inside the next chapter, else that chapter's first page. */
+export function bookSpot(c: CourseRec, done: number): BookSpot | undefined {
+  const o = OUTLINES[c.id]
+  if (!o) return undefined
+  if (c.chapters?.length || done >= o.chapters.length) return { url: o.url, page: 1, why: 'the start' }
+  const from = o.chapters[done][1]
+  const to = o.chapters[done + 1]?.[1] ?? o.end
+  if (c.page && c.page > from && c.page < to) return { url: `${o.url}#page=${c.page + o.offset}`, page: c.page, why: 'your bookmark' }
+  return { url: `${o.url}#page=${from + o.offset}`, page: from, why: `chapter ${done + 1}` }
+}
+
 /** The same, inside a sentence: "chapter 4: Conflict of interest". */
 const inline = (c: CourseRec, i: number) => { const t = chapterTitles(c)?.[i - 1]; return t ? `chapter ${i}: ${t}` : `chapter ${i}` }
 

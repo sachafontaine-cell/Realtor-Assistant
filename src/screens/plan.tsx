@@ -1,6 +1,8 @@
 // The Master Plan in three sections: Dates (milestones now vs the locked plan, week by week,
 // versions), Courses (hours, finals, certificates, study log) and Licensing (steps and rules).
 import { useState } from 'preact/hooks'
+import { BookRow } from './log'
+import { OUTLINES } from '../lib/outlines'
 import { plans, removeLog, savePlan, setChaptersDone, setCourse, state as getState } from '../lib/data'
 import { diffDays, fmtDay, fmtMin, fmtShift, fmtShort, hrs, type Day } from '../lib/days'
 import { COURSES, trackName, type CourseId, type MilestoneId, type PlanVersion } from '../lib/model'
@@ -148,6 +150,7 @@ function CourseSheet({ id }: { id: CourseId }) {
   return (
     <Sheet title={COURSES.find((x) => x.id === id)!.name}>
       <span class="label">Chapters · {done} of {n} done</span>
+      <BookRow id={id} />
       <div class="setgroup chlist">
         {Array.from({ length: n }, (_, i) => i + 1).map((k) => (
           <button class={`setrow press${k <= done ? ' on' : ''}`} aria-pressed={k <= done} onClick={() => setChaptersDone(id, k <= done ? k - 1 : k)}>
@@ -155,7 +158,7 @@ function CourseSheet({ id }: { id: CourseId }) {
           </button>
         ))}
       </div>
-      <p class="setnote">Tap a chapter to mark it and every one before it done; tap a done one to undo from there. Match Easy2Pass any time.</p>
+      <p class="setnote">Tap a chapter to mark it and every one before it done; tap a done one to undo from there. Match Easy2Pass any time.{OUTLINES[id] ? ` Textbook: ${OUTLINES[id]!.book}, ${OUTLINES[id]!.edition}.` : ''}</p>
       {!c.chapters?.length && (
         <div class="setgroup"><div class="setrow"><span class="grow"><b>Number of chapters</b><br /><span class="muted small">Until the chapter list is in</span></span><Stepper label="number of chapters" value={n} min={1} max={40} onChange={(v) => setCourse(id, { chapterCount: v })} /></div></div>
       )}

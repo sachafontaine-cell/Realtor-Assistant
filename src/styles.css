@@ -311,3 +311,12 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
   .card, .setgroup { break-inside: avoid; border-color: #ccc !important; background: #fff !important; }
 }
 .newer { padding: 10px 12px; border-radius: 12px; background: var(--gold-bg); color: var(--gold-text); font-size: 14px; }
+
+/* Textbook link + saved page */
+.bookrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 12px 10px 14px; border-bottom: 1px solid var(--line); }
+.bookrow:last-child { border-bottom: 0; }
+.bookrow a.btn { text-decoration: none; }
+.bookrow svg { width: 16px; height: 16px; }
+.block .bookrow { padding: 6px 0 0; border: 0; }
+.pagefield { display: inline-flex; align-items: center; gap: 6px; }
+.pagefield input { width: 72px; height: 36px; padding: 0 8px; text-align: center; }
