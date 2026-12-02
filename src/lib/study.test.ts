@@ -6,6 +6,7 @@ import { SEED } from './seed'
 import { CATEGORIES, TOPICS, topic } from './content'
 import type { Attempt } from './model'
 import { parseQuestion } from './questions'
+import { OUTLINES } from './outlines'
 import { addDays } from './days'
 
 const T = '2026-12-01'
@@ -25,8 +26,8 @@ describe('content', () => {
     for (const c of CATEGORIES) expect(SEED.filter((q) => q.cat === c.id).length).toBeGreaterThanOrEqual(5)
     expect(new Set(TOPICS.map((t) => t.id)).size).toBe(TOPICS.length)
     // Every textbook reference points at a real chapter.
-    for (const t of TOPICS) if (t.ch) expect(t.ch).toBeGreaterThanOrEqual(1), expect(t.ch).toBeLessThanOrEqual(86)
-    expect(TOPICS.filter((t) => t.ch).length).toBeGreaterThan(45)
+    for (const t of TOPICS) if (t.book) { expect(t.book[1]).toBeGreaterThanOrEqual(1); expect(t.book[1]).toBeLessThanOrEqual(OUTLINES[t.book[0]]!.chapters.length) }
+    expect(TOPICS.filter((t) => !t.book).map((t) => t.id).sort()).toEqual(['own.prop19', 'own.taxes'])
   })
 })
 

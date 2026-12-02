@@ -30,9 +30,9 @@ export interface Topic {
   cat: CatId
   name: string
   note: string
-  /** The chapter of your Real Estate Principles textbook that covers it. */
-  ch?: number
-  /** Law that changed after the textbook's October 2019 cutoff. */
+  /** Where your textbooks cover it: [course, chapter]. */
+  book?: [CourseId, number]
+  /** Law that changed after the textbooks' cutoffs (Principles October 2019; Legal Aspects February 2016). */
   since?: string
 }
 
@@ -126,14 +126,19 @@ const PRINCIPLES_CH: Record<string, number> = {
   'contracts.remedies': 27, 'contracts.leases': 75,
 }
 const SINCE_2019: Record<string, string> = {
-  'own.prop19': 'Prop 19 took effect in 2021, after your textbook: its over-55 and parent-child rules in the book are out of date.',
-  'own.homestead': 'The homestead amounts changed in 2021 ($300,000 to $600,000); your textbook’s figures are older.',
-  'agency.buyerrep': 'Required written buyer agreements (AB 2992, 2025) and the 2024 NAR settlement came after your textbook.',
-  'practice.landlord': 'The one-month deposit cap (July 2024) and the statewide rent cap (2020) came after your textbook’s October 2019 cutoff.',
-  'practice.license': 'Implicit-bias and fair-housing course requirements came after your textbook.',
+  'own.prop19': 'Prop 19 took effect in 2021, after your textbooks: their over-55 and parent-child rules are out of date.',
+  'own.homestead': 'The homestead amounts changed in 2021 ($300,000 to $600,000); your textbooks’ figures are older.',
+  'agency.buyerrep': 'Required written buyer agreements (AB 2992, 2025) and the 2024 NAR settlement came after all three textbooks.',
+  'practice.landlord': 'The one-month deposit cap (July 2024) and the statewide rent cap (2020) came after your Principles and Legal Aspects textbooks.',
+  'practice.license': 'Implicit-bias and fair-housing course requirements came after your Principles and Legal Aspects textbooks.',
+}
+// Topics the Principles book doesn't cover, or that Legal Aspects covers in more depth.
+const OTHER_CH: Record<string, [CourseId, number]> = {
+  'own.liens': ['legal', 29], 'transfer.adverse': ['legal', 36], 'own.subdivision': ['principles', 20],
 }
 for (const t of TOPICS) {
-  t.ch = t.id.startsWith('math.') ? 86 : PRINCIPLES_CH[t.id]
+  const ch = t.id.startsWith('math.') ? 86 : PRINCIPLES_CH[t.id]
+  t.book = OTHER_CH[t.id] ?? (ch ? ['principles', ch] : undefined)
   t.since = SINCE_2019[t.id]
 }
 
