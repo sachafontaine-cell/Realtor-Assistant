@@ -32,10 +32,12 @@ Open the link above in **Chrome** → ⋮ → **Install app**, then answer the o
 ## What's in it
 
 ### Plan and tracking (Phase 1)
-- **Home**: today's study blocks (and course finals on the day they're planned), coursework hours (x/135, %), today's hours, plan status (*on track / N study days ahead / behind*), state exam odds, weak topics, the next licensing step, and the **projected exam date** with what sets it. One big *Start today's session* button.
+- **Home**: today's study blocks with today's progress, four tiles (coursework, pace, exam odds, weak topics; each opens its details), the **projected exam date** with what sets it, the next licensing step, and a *Start today's session* button pinned in thumb reach.
 - **The exam date follows you**: recomputed from your actual log. A missed day pushes it out, a second session pulls it in, more weekly hours bring it closer. Home says what sets the date right now: the course-final waiting rules (with your days of slack), your coursework pace then DRE's steps, your exam-prep pace, or DRE alone.
-- **Plan**: the locked version next to *now* for every milestone; the three courses (hours, when each final opens, final + score, certificate, *Match Easy2Pass*); week by week; the study log; every plan version. A new version only when you tap **Approve**.
-- **Licensing**: the steps as a dependency chain (enroll → finals → certificates → Live Scan the week you apply → RE 435 → DRE approval → book → pass → license → Premier Realty), each with its planned date and exact next action; the **rules** the plan uses, each with source, tier and last-checked date.
+- **Plan** (four tabs in all: Home, Progress, Plan, Settings), in three sections:
+  - **Dates**: every milestone on a timeline, with how far it moved from the locked plan; this week and the next ones (all weeks on tap); plan versions. A new version only when you tap **Approve**.
+  - **Courses**: hours, final date, final + score, certificate, *Match Easy2Pass*; the study log.
+  - **Licensing**: the steps as a dependency chain (enroll → finals → certificates → Live Scan the week you apply → RE 435 → DRE approval → book → pass → license → Premier Realty), each with its planned date and exact next action; the **rules** the plan uses (folded, unchecked ones first), each with source, tier and last-checked date.
 - **Settings**: study hours per weekday/weekend/day, days off, exam-prep hours, with a **live preview** of how your dates move before you save.
 
 ### Study engine (Phase 2)
@@ -45,8 +47,8 @@ Open the link above in **Chrome** → ⋮ → **Install app**, then answer the o
   3. **Quiz** (15): weighted by the DRE exam outline, nudged toward the course you're on and the categories where you're weaker, without letting weak topics crowd out the rest. Questions seen in the last 3 days are avoided.
   4. **Math warm-up** (5): made on the phone, fresh numbers every time (commissions, LTV, points, cap rate, GRM, interest, prorations, area, net to seller, profit). Wrong options are the classic mistakes.
   5. **Recap**: time, scores, topics covered, new and cleared weak topics, coursework, state exam odds, plan pace, exam date, next milestone and **one next action**.
-- **Answers**: tap an option, mark *Not sure* if you guessed, *Check*. A miss shows the right answer, why your choice is wrong, the concept, and one memorable distinction. A confident right answer stays brief. Every question is labelled *Practice question*.
-- **Weak topics**: a miss or an unsure answer makes a topic weak; it's cleared after 4 of the last 5 right across 2 sessions, and comes back after repeated misses. Reviews return after 1, 3, 7, 14, 30 days. Ranked by exam weight × errors × due × unsureness, with the reason shown. *Practice now* runs 5 questions on one topic.
+- **Answers**: tap an option, switch on *I’m guessing* if you are, *Check*. A miss shows the right answer, why your choice is wrong, the concept, and one memorable distinction. A confident right answer stays brief. Every question is labelled *Practice question*.
+- **Weak topics**: a miss or an unsure answer makes a topic weak; it's cleared after 4 of the last 5 right across 2 sessions, and comes back after repeated misses. Reviews return after 1, 3, 7, 14, 30 days. Ranked by exam weight × errors × due × unsureness; Progress shows the top 5 (all on tap). Tap one to practice 5 questions on it.
 - **Pass likelihood for each test**: the state exam and the three course finals, from your recent answers weighted like each test (with uncertainty for few answers). Shows *Not enough data* until there are 30 answers covering the main categories; then e.g. *78% · expected 81% · confidence medium*.
 - **Ready to book**: the legal pass (70%) and your booking threshold (80% by default) are separate. The checklist: expected score, no category under 70%, high-priority weak topics under control, last 2 timed mocks above the threshold, 10+ answers in every category.
 - **Mock exam**: official category weights, timed at the state exam's pace (1.2 minutes a question), no feedback until the end.
@@ -59,10 +61,10 @@ Open the link above in **Chrome** → ⋮ → **Install app**, then answer the o
 | Study hours, days off, exam-prep hours | Settings → Study time (preview before saving) |
 | Quiz size, mock size, booking threshold | Settings → Quizzes and readiness |
 | The locked plan | Plan → Update the plan… (approval needed), or from the weekly review |
-| Hours logged | Session (timer) or Home → Log time; delete in Plan → Study log |
-| Hours to match Easy2Pass, final passed, certificate | Plan → tap the course |
-| Enrollment date, Live Scan, application, approval, exam date | Licensing → tap the step |
-| Licensing and provider rules (incl. course-final size and pass mark) | Licensing → Rules this plan uses |
+| Hours logged | Session (timer) or Home → Log time; delete in Plan → Courses → Study log |
+| Hours to match Easy2Pass, final passed, certificate | Plan → Courses → tap the course |
+| Enrollment date, Live Scan, application, approval, exam date | Plan → Licensing → tap the step |
+| Licensing and provider rules (incl. course-final size and pass mark) | Plan → Licensing → Rules this plan uses |
 | AI key (Gemini or Claude) | Settings → AI key |
 | Backup | Settings → Backup |
 

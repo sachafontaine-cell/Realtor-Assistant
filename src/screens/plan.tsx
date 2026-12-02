@@ -1,5 +1,5 @@
-// The Master Plan: the locked version side by side with where you actually are, the three
-// courses, the plan week by week, your study log and every earlier version.
+// The Master Plan in three sections: Dates (milestones now vs the locked plan, week by week,
+// versions), Courses (hours, finals, certificates, study log) and Licensing (steps and rules).
 import { useState } from 'preact/hooks'
 import { addLog, plans, removeLog, savePlan, setCourse, state as getState } from '../lib/data'
 import { diffDays, fmtDay, fmtMin, fmtShift, fmtShort, hrs, type Day } from '../lib/days'
@@ -7,7 +7,8 @@ import { COURSES, trackName, type CourseId, type MilestoneId, type PlanVersion }
 import { makePlan, minutesFor, weeks } from '../lib/plan'
 import { milestonesOf, whySetBy, type Projection } from '../lib/schedule'
 import { useLive } from '../lib/live'
-import { close, isOpen, open, overlays } from '../lib/nav'
+import { close, go, isOpen, open, overlays, route } from '../lib/nav'
+import { LicensingBody } from './licensing'
 import { uid } from '../lib/store'
 import { Icon, Pace, Seg, Sheet, Stepper, Switch } from '../ui'
 
@@ -16,73 +17,91 @@ const ROWS: [MilestoneId, string][] = [
   ['studyReady', 'Ready to test'], ['apply', 'Application sent'], ['exam', 'State exam'], ['license', 'Licensed'],
 ]
 
+export type PlanTab = 'dates' | 'courses' | 'licensing'
+
 export function PlanScreen() {
   const { state, today, proj, plan, v } = useLive()
+  const r = route.use()
   overlays.use()
   const all = plans.use()
+  const [allWeeks, setAllWeeks] = useState(false)
+  const tab: PlanTab = r.section === 'courses' || r.section === 'licensing' ? r.section : 'dates'
+  const setTab = (t: PlanTab) => go('plan', t === 'dates' ? undefined : t, true)
   if (!plan) return <main class="main"><h1 class="h1">Plan</h1><p class="empty">No plan yet.</p></main>
   const now = proj.ok ? milestonesOf(proj) : {}
+  const ws = weeks(plan, state.logs, proj.ok ? proj : undefined, today)
+  const cur = Math.max(0, ws.findIndex((w) => w.current))
+  const shownWeeks = allWeeks ? ws : ws.slice(Math.max(0, cur - 1), cur + 3)
+  const moved = ROWS.filter(([id]) => plan.milestones[id] && now[id] && plan.milestones[id] !== now[id]).length
   return (
     <main class="main">
-      <div class="between"><h1 class="h1">Plan</h1><span class="chip plain"><Icon.lock />Version {plan.n} · {fmtShort(new Date(plan.at).toISOString().slice(0, 10))}</span></div>
+      <div class="between"><h1 class="h1">Plan</h1><span class="chip plain"><Icon.lock />v{plan.n} · {fmtShort(new Date(plan.at).toISOString().slice(0, 10))}</span></div>
+      <Seg label="Plan section" value={tab} onChange={setTab} options={[['dates', 'Dates'], ['courses', 'Courses'], ['licensing', 'Licensing']]} />
 
-      <section class="card card-pad stack" aria-label="Plan versus now">
-        <div class="between"><span class="label">Plan vs now</span>{v && <Pace days={v.days} />}</div>
-        <div class="compare">
-          <span class="h">Milestone</span><span class="h">Plan</span><span class="h">Now</span>
-          {ROWS.map(([id, label]) => {
-            const a = plan.milestones[id], b = now[id]
-            const d = a && b ? diffDays(a, b) : 0
-            return <><span>{label}</span><span class="num muted">{a ? fmtShort(a) : '–'}</span><b class="num" style={{ color: d > 0 ? 'var(--danger)' : d < 0 ? 'var(--success)' : undefined }}>{b ? fmtShort(b) : '–'}</b></>
-          })}
-        </div>
-        {proj.ok && <p class="muted small">The exam date is {whySetBy(proj)} “Now” moves with every session you log; the plan stays as approved.</p>}
-        <button class="btn btn-secondary press" disabled={!proj.ok} onClick={() => open({ kind: 'rebase' })}>Update the plan…</button>
-      </section>
+      {tab === 'dates' && <>
+        <section class="card card-pad stack" aria-label="Milestones">
+          <div class="between"><span class="label">{moved ? `${moved} date${moved === 1 ? '' : 's'} moved` : 'All on plan'}</span>{v && <Pace days={v.days} />}</div>
+          <div class="timeline">
+            {ROWS.map(([id, label]) => {
+              const a = plan.milestones[id], b = now[id]
+              const d = a && b ? diffDays(a, b) : 0
+              return (
+                <div class={`tl-row${b && b < today ? ' past' : ''}`}>
+                  <span class="tl-dot" /><span class="grow">{label}</span>
+                  {d !== 0 && <span class={`chip ${d > 0 ? 'red' : 'ok'}`}>{fmtShift(d)}</span>}
+                  <b class="num">{b ? fmtShort(b) : '–'}</b>
+                </div>
+              )
+            })}
+          </div>
+          {proj.ok && <p class="muted small">Exam date {whySetBy(proj)}</p>}
+          <button class="btn btn-quiet btn-sm press" disabled={!proj.ok} onClick={() => open({ kind: 'rebase' })}>Update the plan…</button>
+        </section>
 
-      <section class="section" aria-label="Courses">
-        <span class="label">Courses</span>
+        <section class="section" aria-label="Week by week">
+          <div class="between"><span class="label">Week by week</span><span class="muted small">done / planned</span></div>
+          <div class="setgroup">
+            {shownWeeks.map((w) => {
+              const top = Math.max(w.planned, w.done + w.ahead, 1)
+              return (
+                <div class={`wk${w.current ? ' now' : ''}`}>
+                  <span class="num">{w.current ? 'This week' : fmtShort(w.start)}</span>
+                  <div class="bar" aria-hidden="true"><i style={{ left: 0, width: `${(w.planned / top) * 100}%` }} /><span style={{ position: 'relative', width: `${(w.done / top) * 100}%` }} /></div>
+                  <b class="num">{hrs(w.done)}/{hrs(w.planned)} h</b>
+                </div>
+              )
+            })}
+          </div>
+          {ws.length > shownWeeks.length || allWeeks ? <button class="link press" onClick={() => setAllWeeks(!allWeeks)}>{allWeeks ? 'Show fewer weeks' : `Show all ${ws.length} weeks`}</button> : null}
+        </section>
+
+        <section class="section" aria-label="Versions">
+          <span class="label">Plan versions</span>
+          <div class="setgroup">
+            {[...all].reverse().map((p) => (
+              <div class="setrow"><span class="grow"><b>Version {p.n}</b>{p.status === 'active' ? ' · active' : ''}<br /><span class="muted small">{fmtDay(new Date(p.at).toISOString().slice(0, 10))} · {p.reason}</span></span><span class="setval num">Exam {p.milestones.exam ? fmtShort(p.milestones.exam) : '–'}</span></div>
+            ))}
+          </div>
+        </section>
+      </>}
+
+      {tab === 'courses' && <>
         {COURSES.map((c) => <CourseCard id={c.id} proj={proj.ok ? proj : undefined} />)}
-        <p class="setnote">Hours here are your own log. DRE accepts Easy2Pass’s count: use “Match Easy2Pass” if they differ.</p>
-      </section>
-
-      <section class="section" aria-label="Week by week">
-        <span class="label">Week by week</span>
-        <div class="setgroup">
-          {weeks(plan, state.logs, proj.ok ? proj : undefined, today).map((w) => {
-            const top = Math.max(w.planned, w.done + w.ahead, 1)
-            return (
-              <div class={`wk${w.current ? ' now' : ''}`}>
-                <span class="num">{fmtShort(w.start)}</span>
-                <div class="bar" aria-hidden="true"><i style={{ left: 0, width: `${(w.planned / top) * 100}%` }} /><span style={{ position: 'relative', width: `${(w.done / top) * 100}%` }} /></div>
-                <b class="num">{hrs(w.done)}/{hrs(w.planned)} h</b>
+        <p class="setnote">Hours are your own log. DRE counts Easy2Pass’s: tap a course → Match Easy2Pass if they differ.</p>
+        <section class="section" aria-label="Study log">
+          <span class="label">Study log</span>
+          <div class="setgroup">
+            {state.logs.length ? [...state.logs].reverse().slice(0, 12).map((l) => (
+              <div class="setrow">
+                <span class="grow"><b>{trackName(l.track)}</b> · {fmtMin(l.minutes)}<br /><span class="muted small">{fmtDay(l.day)}{l.how === 'before' ? ' · before the plan' : l.how === 'timer' ? ' · timer' : ''}</span></span>
+                <button class="iconbtn press" aria-label={`Delete ${trackName(l.track)} ${fmtMin(l.minutes)} on ${fmtDay(l.day)}`} onClick={() => { if (confirm('Delete this entry?')) removeLog(l.id) }}><Icon.trash /></button>
               </div>
-            )
-          })}
-        </div>
-        <p class="setnote">Gold: hours done. Pale: hours planned that week.</p>
-      </section>
+            )) : <p class="empty">Nothing logged yet.</p>}
+          </div>
+        </section>
+      </>}
 
-      <section class="section" aria-label="Study log">
-        <span class="label">Study log</span>
-        <div class="setgroup">
-          {state.logs.length ? [...state.logs].reverse().slice(0, 12).map((l) => (
-            <div class="setrow">
-              <span class="grow"><b>{trackName(l.track)}</b> · {fmtMin(l.minutes)}<br /><span class="muted">{fmtDay(l.day)}{l.how === 'before' ? ' · before the plan' : l.how === 'timer' ? ' · timer' : ''}</span></span>
-              <button class="iconbtn press" aria-label={`Delete ${trackName(l.track)} ${fmtMin(l.minutes)} on ${fmtDay(l.day)}`} onClick={() => { if (confirm('Delete this entry?')) removeLog(l.id) }}><Icon.trash /></button>
-            </div>
-          )) : <p class="empty">Nothing logged yet.</p>}
-        </div>
-      </section>
-
-      <section class="section" aria-label="Versions">
-        <span class="label">Versions</span>
-        <div class="setgroup">
-          {[...all].reverse().map((p) => (
-            <div class="setrow"><span class="grow"><b>Version {p.n}</b>{p.status === 'active' ? ' · active' : ''}<br /><span class="muted">{fmtDay(new Date(p.at).toISOString().slice(0, 10))} · {p.reason}</span></span><span class="setval num">Exam {p.milestones.exam ? fmtShort(p.milestones.exam) : '–'}</span></div>
-          ))}
-        </div>
-      </section>
+      {tab === 'licensing' && <LicensingBody />}
 
       {isOpen('rebase') && proj.ok && <Rebase plan={plan} proj={proj} today={today} />}
       {overlays.get().filter((o) => o.kind === 'course').map((o) => <CourseSheet id={o.arg as CourseId} />)}
@@ -105,8 +124,8 @@ function CourseCard({ id, proj }: { id: CourseId; proj?: Projection }) {
       <div class="meta">
         {c.final === 'passed' ? <span class="chip ok"><Icon.check />Final passed{c.finalOn ? ` ${fmtShort(c.finalOn)}` : ''}{c.finalScore ? ` · ${c.finalScore}%` : ''}</span>
           : c.final === 'failed' ? <span class="chip red">Final to retake</span>
+          : proj?.finals[id] ? <span class="chip gold">Final {fmtShort(proj.finals[id]!)}{opens && opens !== proj.finals[id] ? ` · opens ${fmtShort(opens)}` : ''}</span>
           : opens ? <span class="chip plain">Final opens {fmtShort(opens)}</span> : null}
-        {proj?.finals[id] && c.final !== 'passed' && <span class="chip gold">Final planned {fmtShort(proj.finals[id]!)}</span>}
         {c.cert ? <span class="chip ok"><Icon.check />Certificate</span> : c.final === 'passed' ? <span class="chip gold">Get the certificate</span> : null}
       </div>
     </button>

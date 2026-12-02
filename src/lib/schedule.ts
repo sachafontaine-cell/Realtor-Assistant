@@ -180,9 +180,9 @@ export const examShift = (from: Projection, to: Projection) => diffDays(from.exa
 export function whySetBy(p: Projection): string {
   switch (p.bottleneck) {
     case 'booked': return 'booked.'
-    case 'rules': return `set by the course-final waiting rules: you have about ${p.slack} days of slack before a missed day moves it.`
-    case 'coursework': return 'set by your coursework pace, then DRE’s steps: each missed day pushes it out.'
-    case 'prep': return 'set by your exam-prep pace: each missed day pushes it out.'
-    case 'dre': return 'set by DRE’s steps: your prep fits in the wait.'
+    case 'rules': return `set by the course-final waiting rules: about ${p.slack} days of slack before a missed day moves it.`
+    case 'coursework': return 'set by your coursework pace: a missed day pushes it out.'
+    case 'prep': return 'set by your exam-prep pace: a missed day pushes it out.'
+    case 'dre': return 'set by DRE’s processing: your prep fits in the wait.'
   }
 }

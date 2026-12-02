@@ -6,7 +6,7 @@ import { addAttempt, today as todayStore } from '../lib/data'
 import { catName, topic } from '../lib/content'
 import type { Attempt, Question } from '../lib/model'
 import { uid } from '../lib/store'
-import { Icon } from '../ui'
+import { Icon, Switch } from '../ui'
 
 export interface QuizResult { n: number; correct: number; attempts: Attempt[] }
 
@@ -67,14 +67,14 @@ export function QuizRunner({ questions, mode, session, timed, endsAt, onDone, ti
       </div>
 
       {!checked ? (
-        <div class="stack">
-          <button class={`pill press${sure ? '' : ' on-gold'}`} style={{ alignSelf: 'flex-start' }} aria-pressed={!sure} onClick={() => setSure(!sure)}>{sure ? 'I’m sure' : 'Not sure'} · tap to change</button>
+        <div class="actionbar">
+          {!exam && <label class="guess press"><Switch on={!sure} label="I’m guessing" onChange={(v) => setSure(!v)} /><span>I’m guessing <span class="muted small">(counts as weak even if right)</span></span></label>}
           <button class="btn btn-primary press" disabled={pick == null} onClick={check}>{exam ? (i + 1 >= questions.length ? 'Finish the exam' : 'Next') : 'Check'}</button>
         </div>
       ) : (
         <div class="stack" role="status">
           {right ? (
-            <div class="verdict ok"><b><Icon.check />Right{sure ? '' : ', but you weren’t sure'}</b>{sure ? (q.tip ? <span>{q.tip}</span> : null) : <span>{q.explain}</span>}{!sure && q.tip && <span class="tip">{q.tip}</span>}</div>
+            <div class="verdict ok"><b><Icon.check />Right{sure ? '' : ', but you guessed'}</b>{sure ? (q.tip ? <span>{q.tip}</span> : null) : <span>{q.explain}</span>}{!sure && q.tip && <span class="tip">{q.tip}</span>}</div>
           ) : (
             <div class="verdict no">
               <b>Answer: {'ABCD'[q.answer]}. {q.options[q.answer]}</b>
@@ -83,7 +83,7 @@ export function QuizRunner({ questions, mode, session, timed, endsAt, onDone, ti
               {q.tip && <span class="tip">{q.tip}</span>}
             </div>
           )}
-          <button class="btn btn-primary press" onClick={() => next()}>{i + 1 >= questions.length ? 'Done' : 'Next question'}</button>
+          <div class="actionbar"><button class="btn btn-primary press" onClick={() => next()}>{i + 1 >= questions.length ? 'Done' : 'Next question'}</button></div>
         </div>
       )}
     </section>

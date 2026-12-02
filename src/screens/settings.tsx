@@ -110,8 +110,8 @@ function QuizSettings() {
     <section class="section" id="quiz" aria-label="Quizzes and readiness">
       <span class="label">Quizzes and readiness</span>
       <div class="setgroup">
-        <div class="setrow" style={{ flexWrap: 'wrap' }}><span class="grow"><b>Daily quiz</b></span><Seg label="Daily quiz size" value={s.quizSize} onChange={(v) => setSettings({ quizSize: v })} options={[[10, '10'], [15, '15'], [20, '20']]} /></div>
-        <div class="setrow" style={{ flexWrap: 'wrap' }}><span class="grow"><b>Mock exam</b><br /><span class="muted">Timed at the state exam’s pace (1.2 min a question)</span></span><Seg label="Mock exam size" value={s.mockSize} onChange={(v) => setSettings({ mockSize: v })} options={[[25, '25'], [50, '50'], [100, '100'], [150, '150']]} /></div>
+        <div class="setrow" style={{ flexWrap: 'wrap' }}><span class="grow"><b>Daily quiz</b></span><div style={{ width: '58%' }}><Seg label="Daily quiz size" value={s.quizSize} onChange={(v) => setSettings({ quizSize: v })} options={[[10, '10'], [15, '15'], [20, '20']]} /></div></div>
+        <div class="setrow" style={{ flexWrap: 'wrap' }}><span class="grow"><b>Mock exam</b><br /><span class="muted">Timed at the state exam’s pace (1.2 min a question)</span></span><div style={{ width: '100%' }}><Seg label="Mock exam size" value={s.mockSize} onChange={(v) => setSettings({ mockSize: v })} options={[[25, '25'], [50, '50'], [100, '100'], [150, '150']]} /></div></div>
         <div class="setrow"><span class="grow"><b>Book the exam at</b><br /><span class="muted">Expected score; the legal pass is 70%</span></span><Stepper label="booking threshold" value={s.readyTarget} min={70} max={95} step={5} fmt={(v) => `${v}%`} onChange={(v) => setSettings({ readyTarget: v })} /></div>
       </div>
       <p class="setnote">Without an AI key, quizzes use the built-in bank (35 questions) and the math warm-up; with one, new checked questions are added as you go.</p>

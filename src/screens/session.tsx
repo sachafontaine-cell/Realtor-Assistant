@@ -57,7 +57,7 @@ export function SessionScreen() {
       )}
       {l.step === 'recap' && <Recap />}
       {l.step !== 'recap' && l.kind === 'daily' && (
-        <button class="link press" style={{ alignSelf: 'center' }} onClick={() => nextStep()}>Skip this step</button>
+        <button class="link press skip" onClick={() => nextStep()}>Skip {l.step === 'study' ? 'study' : 'this step'}</button>
       )}
     </div>
   )
@@ -94,14 +94,7 @@ function StudyStep() {
   }
   return (
     <>
-      <section class="card today" aria-label="Today's plan">
-        <span class="label">Planned for the rest of today</span>
-        {blocks.length ? blocks.map((b) => (
-          <div class={`block${b.track === 'final' ? ' final' : ''}`}><span class="dot" /><span class="grow">{b.track === 'final' ? `${trackName(b.course!)} final exam` : trackName(b.track)}</span><b class="num">{fmtMin(b.minutes)}</b></div>
-        )) : <p class="muted">Nothing planned now. Extra time moves your dates in.</p>}
-        {v && v.doneToday > 0 && <p class="muted small">Already logged today: {fmtMin(v.doneToday)}.</p>}
-        <p class="muted small">Study in Easy2Pass with the timer running, then Finish to log it and go to the quiz.</p>
-      </section>
+      <p class="muted">{blocks.length ? <>Planned now: {blocks.map((b) => `${b.track === 'final' ? `${trackName(b.course!)} final` : trackName(b.track)} ${fmtMin(b.minutes)}`).join(' · ')}.</> : 'Nothing planned now: extra time moves your dates in.'}{v && v.doneToday > 0 ? ` Logged today: ${fmtMin(v.doneToday)}.` : ''} Study in Easy2Pass with the timer on, then Finish.</p>
       <Seg label="Studying" value={track} onChange={setTrack} options={TRACKS} />
       <div class="card hero tcenter" aria-label="Timer">
         <div class="clock" role="timer" aria-live="off">{clock(ms)}</div>
@@ -149,7 +142,7 @@ function Recap() {
     <section class="recap stack" aria-label="Recap">
       <h2 class="h2">{l.kind === 'mock' ? 'Mock exam done' : 'Session done'}</h2>
       <div class="stats">
-        {l.kind === 'daily' && <div class="stat"><b class="num">{fmtMin(r.studyMin)}</b><span>Studied</span></div>}
+        {l.kind === 'daily' && r.studyMin > 0 && <div class="stat"><b class="num">{fmtMin(r.studyMin)}</b><span>Studied</span></div>}
         {r.review && <div class="stat"><b class="num">{r.review.correct}/{r.review.n}</b><span>Review</span></div>}
         {r.quiz && <div class="stat"><b class="num">{r.quiz.correct}/{r.quiz.n}</b><span>{l.kind === 'mock' ? `Score ${pct(r.quiz.correct / Math.max(1, r.quiz.n))}` : 'Quiz'}</span></div>}
         {r.math && <div class="stat"><b class="num">{r.math.correct}/{r.math.n}</b><span>Math</span></div>}

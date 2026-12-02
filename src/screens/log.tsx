@@ -23,6 +23,7 @@ export function LogSheet({ track: initial = 'principles' as Track }: { track?: T
     <Sheet title="Log study time">
       <Seg label="Course" value={track} onChange={setTrack} options={TRACKS} />
       <Seg label="Day" value={day} onChange={setDay} options={[['today', 'Today'], ['yesterday', 'Yesterday']]} />
+      <div class="wrapline" role="group" aria-label="Quick times">{[30, 60, 90, 120, 210].map((m) => <button class={`pill press${min === m ? ' on-gold' : ''}`} onClick={() => setMin(m)}>{fmtMin(m)}</button>)}</div>
       <div class="between"><b>Time</b><Stepper label="minutes" value={min} min={15} max={600} step={15} fmt={fmtMin} onChange={setMin} /></div>
       <button class="btn btn-primary press" onClick={save}>Log {fmtMin(min)}</button>
     </Sheet>

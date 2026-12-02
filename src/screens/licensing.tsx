@@ -1,9 +1,9 @@
-// Licensing: each step, what it waits on, its planned date and the exact next action; then the
-// rules the plan relies on, each with its source and when it was last checked.
+// Licensing (a section of Plan): each step, what it waits on, its planned date and the exact
+// next action; then the rules the plan relies on, each with its source and last-checked date.
 import { useState } from 'preact/hooks'
 import { setAdmin, setCourse, setFact } from '../lib/data'
 import { fmtShort, type Day } from '../lib/days'
-import { STEPS, factList, nextStep, steps, type StepState } from '../lib/admin'
+import { STEPS, factList, steps, type StepState } from '../lib/admin'
 import { TIER_LABEL, updateFact } from '../lib/facts'
 import { COURSES, type AdminId, type Fact, type FactKey } from '../lib/model'
 import { useLive } from '../lib/live'
@@ -12,33 +12,27 @@ import { Icon, Sheet, Stepper } from '../ui'
 
 const unitText = (f: Fact) => (f.unit === '%' ? `${f.value}%` : `${f.value} ${f.value === 1 ? f.unit.replace(/s$/, '') : f.unit}`)
 
-export function Licensing() {
+/** The Licensing section of Plan: the steps in order, then the rules (folded away). */
+export function LicensingBody() {
   const { state, proj } = useLive()
   overlays.use()
+  const [rules, setRules] = useState(false)
   const list = steps(state.admin, state.courses, proj.ok ? proj : undefined)
-  const next = nextStep(list)
   const facts = Object.values(state.facts)
+  const unchecked = facts.filter((f) => !f.verifiedOn).length
   const stepArg = isOpen('step')?.arg as AdminId | undefined
   const factArg = isOpen('fact')?.arg as FactKey | undefined
+  const done = list.filter((s) => s.done).length
   return (
-    <main class="main">
-      <h1 class="h1">Licensing</h1>
-      {next && (
-        <button class="banner press" onClick={() => open({ kind: 'step', arg: next.step.id })}>
-          <Icon.badge />
-          <span class="grow"><b>Next: {next.step.title}</b><br /><span class="muted">{next.step.action}</span></span>
-          <Icon.chev />
-        </button>
-      )}
-
+    <>
       <section class="section" aria-label="Steps">
-        <span class="label">Steps</span>
+        <div class="between"><span class="label">Steps</span><span class="muted small">{done} of {list.length} done</span></div>
         <div class="setgroup steps">
           {list.map((s) => (
             <button class={`step press${s.done ? ' done' : s.ready ? ' ready' : ''}`} onClick={() => open({ kind: 'step', arg: s.step.id })} aria-label={`${s.step.title}: ${s.done ? 'done' : s.ready ? 'to do now' : 'waiting'}`}>
               <span class="mark">{s.done && <Icon.check />}</span>
               <b class="title">{s.step.title}</b>
-              <span class="when num">{s.done ? (s.on ? fmtShort(s.on) : 'Done') : s.planned ? `plan ${fmtShort(s.planned)}` : s.ready ? 'Now' : ''}</span>
+              <span class="when num">{s.done ? (s.on ? fmtShort(s.on) : 'Done') : s.ready ? 'Now' : s.planned ? fmtShort(s.planned) : ''}</span>
               {s.ready && <span class="act">{s.step.action}</span>}
             </button>
           ))}
@@ -46,21 +40,26 @@ export function Licensing() {
       </section>
 
       <section class="section" aria-label="Rules this plan uses">
-        <span class="label">Rules this plan uses</span>
-        <div class="setgroup">
-          {facts.map((f) => (
-            <button class="fact press" onClick={() => open({ kind: 'fact', arg: f.key })}>
-              <b>{f.label}</b><span class="v num">{unitText(f)}</span>
-              <span class="src"><span class={`chip ${f.tier === 'official' ? 'ok' : f.tier === 'provider' ? 'plain' : 'gold'}`}>{TIER_LABEL[f.tier]}</span><span class="muted small">{f.verifiedOn ? `Checked ${fmtShort(f.verifiedOn)}` : 'Not checked yet'}</span></span>
-            </button>
-          ))}
-        </div>
-        <p class="setnote">Official DRE sources win over provider pages and estimates. Tap a rule to check it and update it: your dates move with it.</p>
+        <button class="setrow press rulesrow" aria-expanded={rules} onClick={() => setRules(!rules)}>
+          <span class="grow"><b>Rules this plan uses</b><br /><span class="muted small">{facts.length} rules · {unchecked ? `${unchecked} estimates to check` : 'all checked'}</span></span>
+          <span style={{ transform: rules ? 'rotate(90deg)' : undefined, display: 'flex' }}><Icon.chev /></span>
+        </button>
+        {rules && <>
+          <div class="setgroup">
+            {[...facts].sort((a, b) => Number(!!a.verifiedOn) - Number(!!b.verifiedOn)).map((f) => (
+              <button class="fact press" onClick={() => open({ kind: 'fact', arg: f.key })}>
+                <b>{f.label}</b><span class="v num">{unitText(f)}</span>
+                <span class="src"><span class={`chip ${f.tier === 'official' ? 'ok' : f.tier === 'provider' ? 'plain' : 'gold'}`}>{TIER_LABEL[f.tier]}</span><span class="muted small">{f.verifiedOn ? `Checked ${fmtShort(f.verifiedOn)}` : 'Not checked yet'}</span></span>
+              </button>
+            ))}
+          </div>
+          <p class="setnote">Official DRE sources win over provider pages and estimates. Change a rule and your dates move with it.</p>
+        </>}
       </section>
 
       {stepArg && <StepSheet s={list.find((x) => x.step.id === stepArg)!} />}
       {factArg && <FactSheet f={state.facts[factArg]} />}
-    </main>
+    </>
   )
 }
 
@@ -92,7 +91,7 @@ function StepSheet({ s }: { s: StepState }) {
         </div>
       )}
       {id === 'courses' || id === 'certs' ? (
-        <button class="btn btn-primary press" onClick={() => go('plan')}>Update the courses in Plan</button>
+        <button class="btn btn-primary press" onClick={() => go('plan', 'courses', true)}>Update the courses</button>
       ) : s.done ? (
         <div class="row">
           <span class="chip ok grow"><Icon.check />{isBooking ? 'Exam on' : 'Done'} {s.on ? fmtShort(s.on) : ''}</span>

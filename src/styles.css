@@ -60,7 +60,7 @@ svg { width: 22px; height: 22px; flex-shrink: 0; }
 .between { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .tcenter { text-align: center; }
 
-.tabbar { height: calc(var(--tabbar) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(5, 1fr); background: var(--surface); border-top: 1px solid var(--border); flex-shrink: 0; }
+.tabbar { height: calc(var(--tabbar) + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border-top: 1px solid var(--border); flex-shrink: 0; }
 .tab { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 13px; color: var(--muted); font-weight: 600; }
 .tab.on { color: var(--text); font-weight: 700; }
 
@@ -268,3 +268,28 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
 .stat b { font-size: 22px; line-height: 1.1; }
 .stat span { font-size: 12px; color: var(--muted); font-weight: 600; }
+
+/* UX pass: home tiles, pinned start button, quiz action bar, plan timeline */
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; min-height: 96px; }
+.tile .tl { font-size: 13px; font-weight: 700; color: var(--muted); }
+.tile b { font-size: 24px; line-height: 1.1; }
+.tile b small { font-size: 14px; color: var(--muted); font-weight: 600; }
+.tile .ts { font-size: 13px; color: var(--muted); }
+.tile .bar { width: 100%; margin-top: auto; }
+.dock-sticky { position: sticky; bottom: -32px; margin: auto -16px -32px; padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 4px; background: linear-gradient(to bottom, transparent, var(--bg) 22%); }
+.banner.quiet { border: 1px solid var(--border); }
+.today .bar { height: 6px; }
+.opt:disabled { opacity: 1; }
+.opt.dim:disabled { opacity: .5; }
+.actionbar { position: sticky; bottom: -32px; margin: 0 -16px -32px; padding: 10px 16px 16px; background: linear-gradient(to bottom, transparent, var(--bg) 20%); display: flex; flex-direction: column; gap: 8px; }
+.guess { display: flex; align-items: center; gap: 12px; min-height: 44px; font-size: 15px; font-weight: 600; cursor: pointer; }
+.skip { align-self: center; font-size: 14px; color: var(--muted); }
+.timeline { display: flex; flex-direction: column; }
+.tl-row { display: flex; align-items: center; gap: 10px; min-height: 40px; border-left: 2px solid var(--line); margin-left: 5px; padding-left: 14px; position: relative; font-size: 15px; }
+.tl-row .tl-dot { position: absolute; left: -7px; width: 12px; height: 12px; border-radius: 6px; background: var(--surface); border: 2px solid var(--gold); }
+.tl-row.past .tl-dot { background: var(--success); border-color: var(--success); }
+.tl-row b { min-width: 52px; text-align: right; }
+.weak { text-align: left; width: 100%; }
+.weak > svg { width: 18px; height: 18px; color: var(--muted); }
+.rulesrow { border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
