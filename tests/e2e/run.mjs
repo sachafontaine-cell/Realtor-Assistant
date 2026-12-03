@@ -24,6 +24,7 @@ const srv = await serve()
 const browser = await chromium.launch()
 const PIXEL = devices['Pixel 7']
 const DAY1 = new Date('2026-12-01T08:00:00')
+const BOOK = readFileSync('tests/e2e/book.pdf')
 
 async function page(opts = {}) {
   const ctx = await browser.newContext({ ...PIXEL, serviceWorkers: 'block', acceptDownloads: true, ...opts })
@@ -32,6 +33,9 @@ async function page(opts = {}) {
   p.on('pageerror', (e) => p.errors.push(e.message))
   p.on('console', (m) => { if (m.type() === 'error') p.errors.push(m.text()) })
   await p.clock.setFixedTime(opts.time ?? DAY1)
+  // The school's textbook site: a small made-up stand-in book (tests/e2e/make-book.mjs).
+  p.books = 0
+  await ctx.route('https://csre-exams.herokuapp.com/**', (r) => { p.books++; return r.fulfill({ status: 200, headers: { 'content-type': 'application/pdf', 'access-control-allow-origin': '*' }, body: BOOK }) })
   // Gemini: the model list (key check), question writing and question checking. Nothing else
   // goes to the network.
   p.gemini = []
@@ -128,13 +132,9 @@ await test('reading step: today’s chapter target; ticking a chapter moves the 
   await p.getByRole('button', { name: 'Mark Principles chapter 1 done' }).click()
   await p.getByText('1/86 chapters').waitFor()
   expect((await text(p)).includes('Next: Ch. 2: Agency: authority to represent others (p. 21)'), 'textbook chapter titles')
-  // The textbook opens where you left off: the next chapter, or the page you saved.
-  const book = p.getByRole('link', { name: 'Open the Principles textbook at page 21' })
-  expect((await book.getAttribute('href')).endsWith('Real_Estate_Principles_Textbook.pdf#page=31'), 'book link should open at PDF page 31 (printed p. 21)')
-  await p.getByLabel('Principles: page you stopped at').fill('23')
-  await p.getByLabel('Principles: page you stopped at').press('Enter')
-  await p.getByRole('link', { name: 'Open the Principles textbook at page 23' }).waitFor()
-  expect((await p.getByRole('link', { name: 'Open the Principles textbook at page 23' }).getAttribute('href')).endsWith('#page=33'), 'bookmark link')
+  // The textbook opens in the app at the chapter you're up to; the PDF is a tap away too.
+  await p.getByRole('button', { name: 'Read the Principles textbook from page 21' }).waitFor()
+  expect((await p.getByRole('link', { name: 'Open the Principles PDF at page 21' }).getAttribute('href')).endsWith('Real_Estate_Principles_Textbook.pdf#page=31'), 'PDF link should open at PDF page 31 (printed p. 21)')
   await shot(p, '19-book-link')
   await p.getByRole('button', { name: 'Go to the quiz' }).click()
   await p.getByText(/Quiz · 1 of 15/i).waitFor()
@@ -150,10 +150,58 @@ await test('reading step: today’s chapter target; ticking a chapter moves the 
   await p.getByText(/Quiz · 4 of 15/i).waitFor()
   await p.getByRole('button', { name: 'Close' }).click()
   const h = await text(p)
-  expect(h.includes('Open book · p. 23'), 'home shows the book link at the saved page')
+  expect(h.includes('Read · p. 21'), 'home shows the book link at the next chapter')
   expect(h.includes('1/182'), 'chapters tile not updated')
   expect(h.includes('1.5 of 3.5 h done'), 'today not updated (chapter 1 is 20 of 584 pages: about 1.5 h)')
   expect(h.includes('Continue today’s session'), 'button should say continue')
+  noErrors(p)
+})
+
+await test('textbook: download once, read as phone text, see a page as printed, resume, finish the chapter', async () => {
+  const p = await page()
+  await onboard(p)
+  await p.getByRole('button', { name: 'Read the Principles textbook from page 1' }).click()
+  await p.getByRole('button', { name: 'Download the book' }).click()
+  await p.getByRole('heading', { name: 'Getting licensed' }).waitFor()
+  const t = await text(p)
+  expect(t.includes('the applicant has one year to apply for the license itself.'), 'a sentence carried over a page reads as one')
+  expect(!/made-up footnote|Real Estate Principles, Second Edition|Front matter/i.test(t), 'running heads, footnotes and other pages are left out')
+  expect(await p.locator('.reader p b', { hasText: 'licensee' }).count() === 1, 'key term in bold')
+  expect((await p.locator('.reader .def').innerText()).includes('A person who holds a real estate license'), 'margin definition')
+  expect(await p.locator('.reader ul li').count() === 3, 'three bullets')
+  expect(await p.locator('.reader .pg').count() === 3, 'a marker for each printed page')
+  await shot(p, '20-reader')
+  // Page 3 is mostly a form: it's shown as printed.
+  await p.getByRole('button', { name: /Figure or table/ }).click()
+  await p.getByRole('dialog', { name: 'Page 3' }).waitFor()
+  await p.waitForFunction(() => (document.querySelector('.pageview canvas')?.width ?? 0) > 300)
+  await shot(p, '21-original-page')
+  await p.getByRole('button', { name: 'Close' }).last().click()
+  // Bigger text.
+  const size = () => p.locator('.reader').evaluate((e) => getComputedStyle(e).fontSize)
+  const before = await size()
+  await p.getByRole('button', { name: 'Text size' }).click()
+  expect((await size()) !== before, 'text size should change')
+  // Read on to page 2, leave, and come back to the same spot.
+  await p.evaluate(() => { const s = document.querySelector('.reader-scroll'); s.scrollTop = document.querySelector('.pg[data-page="2"]').offsetTop + 60; s.dispatchEvent(new Event('scroll')) })
+  await p.waitForTimeout(700)
+  const spot = await p.evaluate(() => document.querySelector('.reader-scroll').scrollTop)
+  await p.getByRole('button', { name: 'Back', exact: true }).click()
+  await p.getByRole('button', { name: 'Read the Principles textbook from page 2' }).click()
+  await p.getByRole('heading', { name: 'Getting licensed' }).waitFor()
+  await p.waitForTimeout(200)
+  const back = await p.evaluate(() => document.querySelector('.reader-scroll').scrollTop)
+  expect(Math.abs(back - spot) < 250, `should reopen where you left off (${back} vs ${spot})`)
+  // The book stays on the phone: no second download, even after the app restarts.
+  await p.goto(BASE + '#/read/principles.1')
+  await p.reload()
+  await p.getByRole('heading', { name: 'Getting licensed' }).waitFor()
+  expect(p.books === 1, `downloaded ${p.books} times`)
+  await p.getByRole('button', { name: 'Done with chapter 1' }).click()
+  await p.getByText('Chapter 1 is done').waitFor()
+  await p.getByRole('button', { name: 'Back', exact: true }).click()
+  await p.getByText('1/182').waitFor()
+  expect((await text(p)).includes('1/182'), 'finishing the chapter counts it')
   noErrors(p)
 })
 
@@ -452,7 +500,7 @@ await test('cram sheet: numbers, formulas and memory aids, from Progress', async
   expect(t.includes('43,560') && t.includes('OLD CAR') && /net operating income ÷ cap rate/.test(t), 'cram content missing')
   expect(t.includes('Your weak topics appear here'), 'empty weak-topic state')
   await shot(p, '19-cram')
-  await p.getByRole('button', { name: 'Back' }).click()
+  await p.getByRole('button', { name: 'Back', exact: true }).click()
   await p.getByRole('heading', { name: 'Progress' }).waitFor()
   noErrors(p)
 })

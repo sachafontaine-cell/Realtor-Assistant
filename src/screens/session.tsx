@@ -79,7 +79,7 @@ function ReadStep() {
         )) : <p>{prep ? 'Exam-prep day: the quiz and the math warm-up are today’s study.' : 'No reading planned today. Reading ahead moves your dates in.'}</p>}
       </section>
       <div class="setgroup">{(ts.length ? ts.map((t) => t.course) : COURSES.map((c) => c.id)).map((id) => <><ChapterRow id={id} /><BookRow id={id} /></>)}</div>
-      <p class="muted small">The book opens at your next chapter, or at the page you saved. Tick each chapter as you finish it, then take the quiz.</p>
+      <p class="muted small">The book opens in the app where you left off. Finish a chapter there (or tick it here), then take the quiz.</p>
       <button class="btn btn-primary btn-big press" onClick={() => goStep('quiz')}>Go to the quiz</button>
     </>
   )

@@ -61,17 +61,19 @@ export interface BookSpot {
   page: number
   /** "your bookmark" or the chapter it starts. */
   why: string
+  /** The chapter to open (1-based). */
+  ch: number
 }
 
 /** Where to open the textbook: your saved page if it's inside the next chapter, else that chapter's first page. */
 export function bookSpot(c: CourseRec, done: number): BookSpot | undefined {
   const o = OUTLINES[c.id]
   if (!o) return undefined
-  if (c.chapters?.length || done >= o.chapters.length) return { url: o.url, page: 1, why: 'the start' }
+  if (c.chapters?.length || done >= o.chapters.length) return { url: o.url, page: 1, why: 'the start', ch: 1 }
   const from = o.chapters[done][1]
   const to = o.chapters[done + 1]?.[1] ?? o.end
-  if (c.page && c.page > from && c.page < to) return { url: `${o.url}#page=${c.page + o.offset}`, page: c.page, why: 'your bookmark' }
-  return { url: `${o.url}#page=${from + o.offset}`, page: from, why: `chapter ${done + 1}` }
+  if (c.page && c.page >= from && c.page < to && (c.page > from || (c.pos ?? 0) > 2)) return { url: `${o.url}#page=${c.page + o.offset}`, page: c.page, why: 'your bookmark', ch: done + 1 }
+  return { url: `${o.url}#page=${from + o.offset}`, page: from, why: `chapter ${done + 1}`, ch: done + 1 }
 }
 
 /** The same, inside a sentence: "chapter 4: Conflict of interest". */

@@ -312,11 +312,40 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 }
 .newer { padding: 10px 12px; border-radius: 12px; background: var(--gold-bg); color: var(--gold-text); font-size: 14px; }
 
-/* Textbook link + saved page */
-.bookrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 6px 12px 10px 14px; border-bottom: 1px solid var(--line); }
+/* Textbook link */
+.bookrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 12px 10px 14px; border-bottom: 1px solid var(--line); }
 .bookrow:last-child { border-bottom: 0; }
-.bookrow a.btn { text-decoration: none; }
 .bookrow svg { width: 16px; height: 16px; }
-.block .bookrow { padding: 6px 0 0; border: 0; }
-.pagefield { display: inline-flex; align-items: center; gap: 6px; }
-.pagefield input { width: 72px; height: 36px; padding: 0 8px; text-align: center; }
+.block .bookrow { padding: 6px 0 0; border: 0; justify-content: flex-start; }
+
+/* Reader: long reading, so a book face, generous leading and a comfortable measure. */
+.reader-wrap { height: 100%; display: flex; flex-direction: column; background: var(--bg); }
+.reader-bar { display: flex; align-items: center; gap: 6px; padding: calc(env(safe-area-inset-top) + 8px) 8px 8px; border-bottom: 1px solid var(--line); background: var(--bg); }
+.reader-title { display: flex; flex-direction: column; min-width: 0; text-align: left; padding: 2px 4px; }
+.reader-title b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
+.aa { font-family: var(--serif); font-size: 19px; }
+.reader-scroll { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
+.reader { max-width: 40em; margin: 0 auto; padding: 18px 18px 48px; font-family: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif; line-height: 1.6; }
+.reader > * + * { margin-top: 0.85em; }
+.reader .muted.small, .reader .card, .reader .btn, .reader .link, .reader .verdict, .reader .pg { font-family: var(--sans); }
+.reader-h1 { font-family: var(--serif); font-weight: 400; font-size: 1.5em; line-height: 1.2; margin-top: 4px !important; }
+.reader h2 { font-family: var(--serif); font-weight: 400; font-size: 1.22em; line-height: 1.25; margin-top: 1.5em; color: var(--text); }
+.reader b { color: var(--text); font-weight: 700; background: linear-gradient(transparent 62%, var(--gold-bg) 62%); }
+.reader ul, .reader ol { padding-left: 1.3em; margin-bottom: 0; }
+.reader ol.numbered { list-style: none; padding-left: 0.4em; }
+.reader li + li { margin-top: 0.4em; }
+.reader li::marker { color: var(--gold-text); }
+.reader .def { font-family: var(--sans); font-size: 0.8em; line-height: 1.45; background: var(--tile); border-left: 3px solid var(--gold); border-radius: 0 10px 10px 0; padding: 8px 12px; color: var(--muted); }
+.reader .def b { display: block; background: none; color: var(--text); text-transform: uppercase; letter-spacing: 0.04em; font-size: 0.85em; }
+.reader .terms { display: flex; flex-wrap: wrap; gap: 6px; font-family: var(--sans); font-size: 0.78em; }
+.reader .terms span { background: var(--gold-bg); color: var(--gold-text); border-radius: 999px; padding: 3px 10px; font-weight: 600; }
+.reader .pg { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); margin-top: 1.4em; }
+.reader .pg::before, .reader .pg::after { content: ''; flex: 1; border-top: 1px dashed var(--border); }
+.reader .pg button { color: var(--muted); text-decoration: underline; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; }
+.reader .pg.fig button { color: var(--gold-text); background: var(--gold-bg); text-decoration: none; border-radius: 999px; padding: 4px 10px; font-weight: 600; }
+.reader .pg svg { width: 14px; height: 14px; }
+.reader-end { margin-top: 2em !important; }
+.pageview { position: relative; overflow: auto; background: #fff; border-radius: 8px; min-height: 200px; }
+.pageview canvas { display: block; }
+.pageview .spinner { position: absolute; top: 12px; left: 12px; }
+.chlist .here { background: var(--tile); }

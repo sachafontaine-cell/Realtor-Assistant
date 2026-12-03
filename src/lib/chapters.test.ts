@@ -38,7 +38,7 @@ describe('textbook link', () => {
     expect(bookSpot({ ...P, id: 'practice' }, 28)?.url).toMatch(/#page=282$/)
   })
   it('uses a saved page only while it is inside the next chapter', () => {
-    expect(bookSpot({ ...P, page: 24 }, 1)).toMatchObject({ page: 24, why: 'your bookmark', url: expect.stringMatching(/#page=34$/) })
+    expect(bookSpot({ ...P, page: 24 }, 1)).toMatchObject({ page: 24, why: 'your bookmark', ch: 2, url: expect.stringMatching(/#page=34$/) })
     expect(bookSpot({ ...P, page: 24 }, 2)?.page).toBe(25)
   })
 })

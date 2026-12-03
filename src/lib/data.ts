@@ -139,9 +139,11 @@ export function saveSession(s: SessionRec) {
  * those chapters' share of the course hours; going down removes the latest chapter entries
  * (or, for hours entered another way, records a correction).
  */
-/** Saves the page you stopped at (0 or empty clears it). */
-export function setBookmark(id: CourseId, page: number | undefined) {
-  setCourse(id, { page: page && page > 0 ? Math.round(page) : undefined })
+/** Saves where you are in the chapter you're up to (the reader calls this as you scroll). */
+export function setReadSpot(id: CourseId, page: number | undefined, pos: number | undefined) {
+  const c = courses.get()[id]
+  if (c.page === page && c.pos === pos) return
+  setCourse(id, { page: page && page > 0 ? Math.round(page) : undefined, pos })
 }
 
 export function setChaptersDone(id: CourseId, k: number) {

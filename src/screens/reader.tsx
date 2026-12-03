@@ -1,0 +1,241 @@
+// The textbook, in the app: one chapter at a time as phone-sized text, opening where you left off.
+// Key terms stand out, glossary definitions sit beside the text they explain, and every printed
+// page is marked so the original page (figures, forms) is one tap away.
+import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
+import type { ComponentChildren } from 'preact'
+import { courses, facts, logs, setChaptersDone, setReadSpot } from '../lib/data'
+import { chapter, downloadBook, hasBook, renderPage, BOOK_MB } from '../lib/book'
+import { chaptersDone, bookSpot } from '../lib/chapters'
+import { OUTLINES } from '../lib/outlines'
+import { COURSES, type CourseId } from '../lib/model'
+import type { Block, Run } from '../lib/reflow'
+import { go, isOpen, open, overlays, route, type Route } from '../lib/nav'
+import { Icon, Sheet, Spinner } from '../ui'
+
+const FONT_KEY = 'ai-realtor.font'
+const SIZES = [17, 19, 21, 23]
+const loadFont = () => { try { const n = Number(localStorage.getItem(FONT_KEY)); return SIZES.includes(n) ? n : 19 } catch { return 19 } }
+
+let from: Route | undefined
+/** Opens a chapter in the reader; its Back returns to the screen it was opened from. */
+export function openReader(id: CourseId, ch: number) {
+  from = route.get()
+  go('read', `${id}.${ch}`)
+  history.replaceState({ reader: true }, '')
+}
+/** Back to where the reader was opened from; after a restart (no such page behind it), Home. */
+const back = () => {
+  const f = from
+  from = undefined
+  if (f && (history.state as { reader?: boolean } | null)?.reader) history.back()
+  else go(f?.name ?? 'home', f?.section, true)
+}
+
+export function Reader() {
+  const r = route.use()
+  const [rawId, rawCh] = (r.section ?? '').split('.')
+  const id = (OUTLINES[rawId as CourseId] ? rawId : 'principles') as CourseId
+  const o = OUTLINES[id]!
+  const n = o.chapters.length
+  const ch = Math.min(n, Math.max(1, Math.floor(Number(rawCh)) || 1))
+  const c = courses.use()[id]
+  const done = chaptersDone(logs.use(), c, facts.use()['course.hours'].value * 60)
+  const name = COURSES.find((x) => x.id === id)!.short
+  overlays.use()
+
+  const [stage, setStage] = useState<'check' | 'need' | 'download' | 'load' | 'ready' | 'error'>('check')
+  const [prog, setProg] = useState(0)
+  const [err, setErr] = useState('')
+  const [blocks, setBlocks] = useState<Block[]>([])
+  const [size, setSize] = useState(loadFont)
+  const [justDone, setJustDone] = useState(false)
+  const scroller = useRef<HTMLDivElement>(null)
+  // Only the chapter you're up to keeps a bookmark (reviewing an old one doesn't move it).
+  const current = ch === done + 1
+
+  const load = async () => {
+    setStage('load'); setErr('')
+    try { setBlocks(await chapter(id, ch)); setStage('ready') } catch (e) { setErr(e instanceof Error ? e.message : String(e)); setStage('error') }
+  }
+  useEffect(() => {
+    let live = true
+    setJustDone(false); setBlocks([])
+    hasBook(id).then((has) => { if (live) { if (has) load(); else setStage('need') } })
+    return () => { live = false }
+  }, [id, ch])
+
+  // Back to where you were: the saved block in the chapter you're up to, else the top.
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (stage !== 'ready' || !el) return
+    const at = current && c.pos ? el.querySelector<HTMLElement>(`[data-i="${c.pos}"]`) : null
+    if (at) el.scrollTop = at.offsetTop - 8; else el.scrollTop = 0
+  }, [stage, blocks])
+
+  // Remember the spot as you read (the first block on screen, and its printed page).
+  useEffect(() => {
+    const el = scroller.current
+    if (stage !== 'ready' || !el || !current) return
+    let t: ReturnType<typeof setTimeout> | undefined
+    const onScroll = () => {
+      clearTimeout(t)
+      t = setTimeout(() => {
+        const top = el.scrollTop + 4
+        let i = 0
+        for (const b of el.querySelectorAll<HTMLElement>('[data-i]')) { if (b.offsetTop + b.offsetHeight > top) { i = Number(b.dataset.i); break } }
+        let page = blocks[0]?.k === 'page' ? blocks[0].page : undefined
+        for (let k = 0; k <= i && k < blocks.length; k++) { const b = blocks[k]; if (b.k === 'page') page = b.page }
+        if (page) setReadSpot(id, page, i)
+      }, 400)
+    }
+    el.addEventListener('scroll', onScroll, { passive: true })
+    return () => { el.removeEventListener('scroll', onScroll); clearTimeout(t) }
+  }, [stage, blocks, current])
+
+  const download = async () => {
+    setStage('download'); setProg(0); setErr('')
+    try { await downloadBook(id, setProg); await load() } catch (e) { setErr(e instanceof Error ? e.message : 'The download failed. Check your connection and try again.'); setStage('error') }
+  }
+  const fontStep = () => { const next = SIZES[(SIZES.indexOf(size) + 1) % SIZES.length]; setSize(next); try { localStorage.setItem(FONT_KEY, String(next)) } catch { /* fine */ } }
+  const toChapter = (k: number) => { const st = history.state; go('read', `${id}.${k}`, true); history.replaceState(st, '') }
+  const finish = () => { setChaptersDone(id, Math.max(done, ch)); setReadSpot(id, undefined, undefined); setJustDone(true) }
+  const spot = bookSpot(c, done)
+
+  return (
+    <div class="reader-wrap">
+      <header class="reader-bar">
+        <button class="iconbtn press" aria-label="Back" onClick={back}><Icon.back /></button>
+        <button class="grow reader-title press" aria-label="Chapters" onClick={() => open({ kind: 'toc' })}>
+          <span class="muted small">{name} · Ch. {ch} of {n}</span>
+          <b>{o.chapters[ch - 1][0]}</b>
+        </button>
+        <button class="iconbtn press" aria-label="Text size" onClick={fontStep}><span class="aa">Aa</span></button>
+      </header>
+
+      <div class="reader-scroll" ref={scroller}>
+        <article class="reader" style={{ fontSize: `${size}px` }} aria-label={`Chapter ${ch}: ${o.chapters[ch - 1][0]}`}>
+          <p class="muted small">Chapter {ch} · p. {o.chapters[ch - 1][1]}{ch <= done ? ' · done' : ''}</p>
+          <h1 class="reader-h1">{o.chapters[ch - 1][0]}</h1>
+
+          {stage === 'check' && <p class="muted"><Spinner /> Opening…</p>}
+          {stage === 'need' && (
+            <div class="card card-pad stack">
+              <b>Get the {o.book} textbook</b>
+              <span class="muted small">A one-time download of the school’s free copy ({BOOK_MB[id] ?? '?'} MB). After that it opens instantly, even offline, and nothing leaves your phone.</span>
+              <button class="btn btn-primary press" onClick={download}><Icon.download />Download the book</button>
+            </div>
+          )}
+          {stage === 'download' && (
+            <div class="card card-pad stack" role="status">
+              <b>Downloading… {Math.round(prog * 100)}%</b>
+              <div class="bar" aria-hidden="true"><span style={{ width: `${prog * 100}%` }} /></div>
+              <span class="muted small">Keep the app open; it takes a minute on mobile data.</span>
+            </div>
+          )}
+          {stage === 'load' && <p class="muted" role="status"><Spinner /> Setting out the chapter…</p>}
+          {stage === 'error' && (
+            <div class="card card-pad stack" role="alert">
+              <b>That didn’t work</b>
+              <span class="muted small">{err}</span>
+              <button class="btn btn-primary press" onClick={() => hasBook(id).then((h) => (h ? load() : download()))}>Try again</button>
+              <a class="link small" href={`${o.url}#page=${o.chapters[ch - 1][1] + o.offset}`} target="_blank" rel="noopener">Open the PDF instead</a>
+            </div>
+          )}
+          {stage === 'ready' && <Blocks blocks={blocks} onPage={(p) => open({ kind: 'page', arg: String(p) })} />}
+
+          {stage === 'ready' && (
+            <footer class="reader-end stack">
+              {ch > done && !justDone && <button class="btn btn-primary btn-big press" onClick={finish}><Icon.check />Done with chapter {ch}</button>}
+              {(justDone || ch <= done) && <p class="verdict ok" role="status"><b><Icon.check />Chapter {ch} is done</b><span>{done >= ch ? `${done} of ${n} chapters done in ${name}.` : ''}</span></p>}
+              {ch < n && <button class={`btn ${justDone || ch <= done ? 'btn-primary btn-big' : 'btn-quiet'} press`} onClick={() => toChapter(ch + 1)}>Next: Ch. {ch + 1}, {o.chapters[ch][0]}</button>}
+              {ch > 1 && <button class="link press" style={{ alignSelf: 'center' }} onClick={() => toChapter(ch - 1)}>Previous chapter</button>}
+              {spot && ch !== done + 1 && done < n && <button class="link press" style={{ alignSelf: 'center' }} onClick={() => toChapter(done + 1)}>Back to where you’re up to (ch. {done + 1})</button>}
+            </footer>
+          )}
+        </article>
+      </div>
+
+      {isOpen('toc') && <TocSheet id={id} ch={ch} done={done} onPick={(k) => { history.back(); setTimeout(() => toChapter(k), 0) }} />}
+      {isOpen('page') && <PageSheet id={id} page={Number(isOpen('page')!.arg)} />}
+    </div>
+  )
+}
+
+/** Styled text, with spaces kept outside the highlight. */
+function runs(rs: Run[]): ComponentChildren {
+  return rs.map(([t, s]) => {
+    if (s === 0) return t
+    const [, lead, core, tail] = t.match(/^(\s*)([\s\S]*?)(\s*)$/)!
+    return <>{lead}{s === 1 ? <b>{core}</b> : s === 2 ? <i>{core}</i> : <b><i>{core}</i></b>}{tail}</>
+  })
+}
+
+/** The chapter's blocks; consecutive list items become one list. Each top block carries its index for the bookmark. */
+function Blocks({ blocks, onPage }: { blocks: Block[]; onPage: (p: number) => void }) {
+  const out: ComponentChildren[] = []
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]
+    if (b.k === 'li') {
+      const items: { b: Block & { k: 'li' }; i: number }[] = []
+      while (i < blocks.length && blocks[i].k === 'li') { items.push({ b: blocks[i] as Block & { k: 'li' }, i }); i++ }
+      i--
+      const Tag = items[0].b.num ? 'ol' : 'ul'
+      out.push(<Tag class={items[0].b.num ? 'numbered' : undefined}>{items.map((x) => <li data-i={x.i}>{runs(x.b.runs)}</li>)}</Tag>)
+      continue
+    }
+    if (b.k === 'page') {
+      out.push(
+        <div class={`pg${b.fig ? ' fig' : ''}`} data-i={i} data-page={b.page}>
+          <span>p. {b.page}</span>
+          <button class="press" onClick={() => onPage(b.page)}>{b.fig ? <><Icon.book />Figure or table: see page</> : 'Original page'}</button>
+        </div>,
+      )
+    } else if (b.k === 'h') out.push(<h2 data-i={i}>{b.text}</h2>)
+    else if (b.k === 'p') out.push(<p data-i={i}>{runs(b.runs)}</p>)
+    else if (b.k === 'def') out.push(<aside class="def" data-i={i}><b>{b.term}</b> {runs(b.runs)}</aside>)
+    else if (b.k === 'terms') out.push(<div class="terms" data-i={i}>{b.list.map((t) => <span>{t}</span>)}</div>)
+  }
+  return <>{out}</>
+}
+
+function TocSheet({ id, ch, done, onPick }: { id: CourseId; ch: number; done: number; onPick: (k: number) => void }) {
+  const o = OUTLINES[id]!
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => { ref.current?.querySelector('.on')?.scrollIntoView({ block: 'center' }) }, [])
+  return (
+    <Sheet title={o.book}>
+      <div class="setgroup chlist" ref={ref}>
+        {o.chapters.map(([t, p], k) => (
+          <button class={`setrow press${k + 1 <= done ? ' on' : ''}${k + 1 === ch ? ' here' : ''}`} aria-current={k + 1 === ch ? 'true' : undefined} onClick={() => onPick(k + 1)}>
+            <span class="mark">{k + 1 <= done && <Icon.check />}</span><span class="grow">Ch. {k + 1}: {t} <span class="muted small">p. {p}</span></span>
+          </button>
+        ))}
+      </div>
+      <p class="setnote">{o.edition}.</p>
+    </Sheet>
+  )
+}
+
+/** The page as printed, for figures, forms and tables. Zoom for small print. */
+function PageSheet({ id, page }: { id: CourseId; page: number }) {
+  const [p, setP] = useState(page)
+  const [zoom, setZoom] = useState(1)
+  const [busy, setBusy] = useState(true)
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const w = (box.current?.clientWidth || 340) * zoom
+    setBusy(true)
+    if (canvas.current) renderPage(id, p, canvas.current, w).catch(() => {}).finally(() => setBusy(false))
+  }, [p, zoom])
+  return (
+    <Sheet title={`Page ${p}`}>
+      <div class="pageview" ref={box}>{busy && <Spinner />}<canvas ref={canvas} aria-label={`Printed page ${p}`} /></div>
+      <div class="between">
+        <button class="btn btn-quiet btn-sm press" onClick={() => setP(p - 1)} disabled={p <= 1}>‹ Page {p - 1}</button>
+        <button class="btn btn-quiet btn-sm press" onClick={() => setZoom(zoom === 1 ? 2 : 1)}>{zoom === 1 ? 'Zoom in' : 'Fit width'}</button>
+        <button class="btn btn-quiet btn-sm press" onClick={() => setP(p + 1)}>Page {p + 1} ›</button>
+      </div>
+    </Sheet>
+  )
+}

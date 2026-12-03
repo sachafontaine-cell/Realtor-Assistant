@@ -50,8 +50,9 @@ export interface CourseRec {
   /** Chapter titles from the course (when known); otherwise `chapterCount` numbered chapters. */
   chapters?: string[]
   chapterCount?: number
-  /** Textbook page you stopped at mid-chapter (printed page number). */
+  /** Where you are in the chapter you're up to: printed page, and the reader's block index. */
   page?: number
+  pos?: number
 }
 export const defaultCourses = (): Record<CourseId, CourseRec> =>
   Object.fromEntries(COURSES.map((c) => [c.id, { id: c.id, final: 'pending', cert: false }])) as Record<CourseId, CourseRec>

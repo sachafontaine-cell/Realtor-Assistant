@@ -3,14 +3,14 @@
 // button closes the top sheet first (each one adds a history step), then goes back a screen.
 import { createStore } from './store'
 
-export type Screen = 'home' | 'session' | 'plan' | 'progress' | 'settings' | 'start' | 'cram'
+export type Screen = 'home' | 'session' | 'plan' | 'progress' | 'settings' | 'start' | 'cram' | 'read'
 export interface Route { name: Screen; section?: string }
 
 export function parse(hash: string): Route {
   const [name, section] = hash.replace(/^#\/?/, '').split('/')
   // Licensing now lives in Plan (old links still work).
   if (name === 'licensing') return { name: 'plan', section: 'licensing' }
-  const n = (['session', 'plan', 'progress', 'settings', 'start', 'cram'] as const).find((x) => x === name)
+  const n = (['session', 'plan', 'progress', 'settings', 'start', 'cram', 'read'] as const).find((x) => x === name)
   return { name: n ?? 'home', section: section || undefined }
 }
 

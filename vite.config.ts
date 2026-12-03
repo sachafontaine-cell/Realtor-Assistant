@@ -44,7 +44,9 @@ export default defineConfig({
         ],
       },
       workbox: {
-        globPatterns: ['**/*.{js,css,html,png,svg,ttf}'],
+        globPatterns: ['**/*.{js,mjs,css,html,png,svg,ttf}'],
+        // The PDF reader (pdf.js and its worker) works offline too.
+        maximumFileSizeToCacheInBytes: 4 * 1024 * 1024,
         navigateFallback: BASE + 'index.html',
         // The AI (Google, Anthropic) is never cached: it always goes to the network.
         skipWaiting: true,
