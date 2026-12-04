@@ -6,6 +6,8 @@ import type { Block } from '../lib/schedule'
 import { close } from '../lib/nav'
 import { Icon, Sheet } from '../ui'
 import { openReader } from './reader'
+import { openListen } from './listen'
+import { episodeFor, episodes } from '../lib/audio'
 
 /** What you'd most likely be studying now: today's first planned course. */
 export const suggestTrack = (blocks: Block[]): Track => (blocks.find((b) => b.track !== 'final')?.track as Track | undefined) ?? 'principles'
@@ -41,6 +43,7 @@ export function BookRow({ id, save = true }: { id: CourseId; save?: boolean }) {
   return (
     <div class="bookrow">
       <button class="btn btn-quiet btn-sm press" aria-label={`Read the ${name} textbook from page ${spot.page}`} onClick={() => openReader(id, spot.ch)}><Icon.book />{spot.why === 'your bookmark' ? 'Continue' : 'Read'} · p. {spot.page}</button>
+      {id === 'principles' && <ListenButton ch={spot.ch} />}
       {save && <a class="link small" href={spot.url} target="_blank" rel="noopener" aria-label={`Open the ${name} PDF at page ${spot.page}`}>PDF</a>}
     </div>
   )
@@ -58,7 +61,7 @@ export function ReadCard({ id, target }: { id: CourseId; target?: string }) {
       <div class="between"><b>{name}</b><span class="muted small num">{done}/{n} chapters</span></div>
       {target && <span>{target}</span>}
       <span class="muted small">{done < n ? `Next: ${chapterLabel(c, done + 1)}` : 'All chapters done'}</span>
-      {spot && <button class="btn btn-secondary press" aria-label={`Read the ${name} textbook from page ${spot.page}`} onClick={() => openReader(id, spot.ch)}><Icon.book />{spot.why === 'your bookmark' ? 'Continue reading' : 'Read'} · p. {spot.page}</button>}
+      {spot && <div class="row"><button class="btn btn-secondary grow press" aria-label={`Read the ${name} textbook from page ${spot.page}`} onClick={() => openReader(id, spot.ch)}><Icon.book />{spot.why === 'your bookmark' ? 'Continue reading' : 'Read'} · p. {spot.page}</button>{id === 'principles' && <ListenButton ch={spot.ch} big />}</div>}
       <div class="between">
         {done < n ? <button class="link press" aria-label={`Mark ${name} chapter ${done + 1} done`} onClick={() => setChaptersDone(id, done + 1)}><Icon.check />Finished ch. {done + 1}</button> : <span />}
         <span class="row">
@@ -68,6 +71,13 @@ export function ReadCard({ id, target }: { id: CourseId; target?: string }) {
       </div>
     </section>
   )
+}
+
+/** Listen to the audio-guide episode for a chapter (or open the guide to add episodes). */
+export function ListenButton({ ch, big }: { ch: number; big?: boolean }) {
+  episodes.use()
+  const ep = episodeFor(ch)
+  return <button class={`btn ${big ? 'btn-secondary' : 'btn-quiet btn-sm'} press`} aria-label={ep ? `Listen to episode ${ep.n} (chapters ${ep.from}–${ep.to})` : 'Open the audio guide'} onClick={() => openListen(ep?.key)}><Icon.headphones />{ep ? `Listen · ep ${ep.n}` : 'Listen'}</button>
 }
 
 export function ChapterSheet() {

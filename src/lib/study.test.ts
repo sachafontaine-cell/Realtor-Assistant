@@ -6,6 +6,7 @@ import { SEED } from './seed'
 import { CATEGORIES, TOPICS, topic } from './content'
 import type { Attempt } from './model'
 import { parseQuestion } from './questions'
+import { parseName } from './audio'
 import { OUTLINES } from './outlines'
 import { addDays } from './days'
 
@@ -176,5 +177,12 @@ describe('AI questions are checked before use', () => {
     expect(parseQuestion({ ...good, options: ['All of the above', 'Subagency', 'No agency', 'Dual agency'] }, ['agency.dual'])).toBeNull()
     expect(parseQuestion({ ...good, options: ['Dual agency', 'Subagency', 'Both a and b', 'No agency'] }, ['agency.dual'])).toBeNull()
     expect(parseQuestion('nope', ['agency.dual'])).toBeNull()
+  })
+})
+
+describe('audio guide', () => {
+  it('reads episode number, chapters and title from the file name', () => {
+    expect(parseName('Principles 03 of 10 - Ch 19-26 - Prior occupant’s use, affliction and death.mp3')).toEqual({ n: 3, of: 10, from: 19, to: 26, title: 'Prior occupant’s use, affliction and death' })
+    expect(parseName('my episode 7.mp3')).toMatchObject({ n: 7, title: 'my episode 7' })
   })
 })

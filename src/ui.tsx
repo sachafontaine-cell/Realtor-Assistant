@@ -6,6 +6,7 @@ const svg = (d: ComponentChildren, fill = false) => (
   <svg viewBox="0 0 24 24" fill={fill ? 'currentColor' : 'none'} stroke={fill ? 'none' : 'currentColor'} stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{d}</svg>
 )
 export const Icon = {
+  headphones: () => svg(<><path d="M4 15v-3a8 8 0 0 1 16 0v3" /><rect x="3.5" y="14" width="4.5" height="6.5" rx="1.5" /><rect x="16" y="14" width="4.5" height="6.5" rx="1.5" /></>),
   book: () => svg(<><path d="M4 19.5V5a2 2 0 0 1 2-2h14v15H6a2 2 0 0 0-2 2z" /><path d="M20 18v3H6a2 2 0 0 1-2-1.5" /></>),
   home: () => svg(<><path d="M3.5 11L12 4l8.5 7" /><path d="M6 9.5V20h12V9.5" /></>),
   chart: () => svg(<><path d="M4 20V10M10 20V4M16 20v-7M21 20H3" /></>),

@@ -358,3 +358,30 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .reader p.optional { font-family: var(--sans); font-size: 0.8em; color: var(--muted); }
 .okline { color: var(--success); }
 .reader .seg { font-family: var(--sans); font-size: 15px; }
+
+/* Audio guide */
+.nowplaying .np-title { font-family: var(--serif); font-weight: 400; font-size: 21px; line-height: 1.25; }
+.seek { width: 100%; accent-color: var(--gold); height: 28px; }
+.controls { display: flex; align-items: center; justify-content: space-between; }
+.controls .iconbtn { width: 52px; height: 52px; }
+.ctl { font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; }
+.playbtn { width: 72px; height: 72px; border-radius: 36px; background: var(--primary); color: var(--on-primary); display: flex; align-items: center; justify-content: center; }
+.playbtn svg { width: 30px; height: 30px; }
+.speeds { display: flex; gap: 6px; justify-content: space-between; }
+.speeds button { flex: 1; height: 38px; border-radius: 10px; background: var(--tile); font-weight: 700; font-size: 14px; font-variant-numeric: tabular-nums; }
+.speeds button.on { background: var(--primary); color: var(--on-primary); }
+.eprow { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+.eprow:last-child { border-bottom: 0; }
+.eprow.on { background: var(--tile); }
+.eprow-main { display: flex; align-items: center; gap: 12px; text-align: left; }
+.epicon { width: 36px; height: 36px; border-radius: 18px; background: var(--gold-bg); color: var(--gold-text); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.epicon svg { width: 18px; height: 18px; }
+.steps-ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
+.miniplayer { position: relative; display: flex; align-items: center; gap: 4px; padding: 6px 8px 6px 14px; background: var(--surface); border-top: 1px solid var(--border); flex-shrink: 0; overflow: hidden; }
+.mini-title { display: flex; flex-direction: column; text-align: left; min-width: 0; }
+.mini-title b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 15px; }
+.mini-bar { position: absolute; left: 0; top: 0; height: 3px; background: var(--gold); }
+.btn svg { flex-shrink: 0; }
+.bookrow .btn, .readcard .btn { white-space: nowrap; }
+.block .bookrow { flex-wrap: wrap; gap: 8px; }
+.speeds button { text-align: center; }

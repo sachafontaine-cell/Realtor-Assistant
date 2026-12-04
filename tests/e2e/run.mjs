@@ -209,6 +209,30 @@ await test('textbook: download once, read as phone text, see a page as printed, 
   noErrors(p)
 })
 
+await test('audio guide: add episodes once, play, change speed, keep playing on other screens', async () => {
+  const p = await page()
+  await onboard(p)
+  // Before any episode is added, Listen opens the guide with the one-time steps.
+  await p.getByRole('button', { name: 'Open the audio guide' }).first().click()
+  await p.getByRole('heading', { name: 'Audio guide' }).waitFor()
+  expect((await text(p)).includes('Add your episodes (one time)'), 'first-time steps')
+  await p.getByLabel('Episode files').setInputFiles(['tests/e2e/audio/Principles 01 of 10 - Ch 1-8 - Real estate licensing and endorsement.mp3', 'tests/e2e/audio/Principles 02 of 10 - Ch 9-18 - The Housing Financial Discrimination Act of 1977.mp3'])
+  await p.getByText('Added 2 episodes.').waitFor()
+  await p.getByRole('button', { name: /Play episode 1: Real estate licensing/ }).click()
+  await p.getByRole('region', { name: 'Now playing' }).or(p.getByLabel('Now playing')).first().waitFor()
+  await p.getByRole('button', { name: 'Pause', exact: true }).first().waitFor({ timeout: 10000 })
+  await p.getByRole('button', { name: '1.5×' }).click()
+  expect(await p.getByRole('button', { name: '1.5×' }).getAttribute('aria-pressed') === 'true', 'speed set')
+  expect((await text(p)).includes('at 1.5×'), 'time left at the new speed')
+  await shot(p, '22-audio')
+  // Leave the guide: the mini player keeps it going, and Home offers this chapter's episode.
+  await p.getByRole('button', { name: 'Back', exact: true }).click()
+  await p.getByRole('region', { name: 'Audio player' }).waitFor()
+  expect(await p.getByRole('button', { name: 'Listen to episode 1 (chapters 1–8)' }).count() > 0, 'home links the episode for today’s chapters')
+  await shot(p, '23-miniplayer')
+  noErrors(p)
+})
+
 /** Answers the rest of the current run of questions (option A each time), then stops. */
 async function answerAll(p, { exam = false } = {}) {
   const label = await p.locator('.quiz .label').first().innerText()
