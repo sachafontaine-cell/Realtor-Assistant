@@ -8,7 +8,7 @@ import { chapter, downloadBook, hasBook, renderPage, renderRegion, BOOK_MB } fro
 import { chaptersDone, bookSpot } from '../lib/chapters'
 import { OUTLINES } from '../lib/outlines'
 import { COURSES, type CourseId } from '../lib/model'
-import { isBookQuiz, skimView, type Block, type Run } from '../lib/reflow'
+import { isBookQuiz, picksMatch, skimView, type Block, type Run } from '../lib/reflow'
 import { SKIM_PICKS } from '../lib/picks'
 import { TOPICS } from '../lib/content'
 import { bullets } from './topic'
@@ -129,7 +129,7 @@ export function Reader() {
           <h1 class="reader-h1">{o.chapters[ch - 1][0]}</h1>
           {stage === 'ready' && <>
             <Seg label="Reading mode" value={mode} onChange={setMode} options={[['skim', 'Skim'], ['full', 'Full text']]} />
-            <p class="muted small">{mode === 'full' ? 'Every paragraph. Skim covers what the exams ask; use Full text when a topic keeps tripping you up.' : picks ? 'Skim: hand-picked for the DRE state exam, in the book’s own words, plus the exam notes at the end.' : 'Skim: key terms, definitions, rules, numbers and deadlines, and the chapter summary, in the book’s own words.'}</p>
+            <p class="muted small">{mode === 'full' ? 'Every paragraph. Skim covers what the exams ask; use Full text when a topic keeps tripping you up.' : picks && picksMatch(blocks, picks) ? 'Skim: hand-picked for the DRE state exam, in the book’s own words, plus the exam notes at the end.' : 'Skim: key terms, definitions, rules, numbers and deadlines, and the chapter summary, in the book’s own words.'}</p>
           </>}
 
           {stage === 'check' && <p class="muted"><Spinner /> Opening…</p>}
