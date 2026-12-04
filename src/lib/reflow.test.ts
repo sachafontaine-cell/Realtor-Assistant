@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blockText, isBookQuiz, reflow, skimKeep, skimRuns, type Block, type RawItem, type RawPage } from './reflow'
+import { blockText, important, isBookQuiz, reflow, skimRuns, skimView, type Block, type RawItem, type RawPage } from './reflow'
 
 // A made-up two-page spread laid out like the textbooks: a right-hand page (text at x=72, margin
 // at x=463) and a left-hand page (margin at x=54, text at x=168). Lines are 13 points apart,
@@ -74,7 +74,43 @@ describe('textbook reflow', () => {
   })
   it('flags a page that is mostly a figure or form', () => {
     const form: RawPage = { page: 23, items: [it_('Some text on the page.', 168, 700), ...Array.from({ length: 40 }, (_, k) => it_('tiny form text line', 200, 600 - k * 4, { size: 3 }))] }
-    expect(reflow([form])[0]).toEqual({ k: 'page', page: 23, fig: true })
+    const b = reflow([form])
+    expect(b.find((x) => x.k === 'img')).toMatchObject({ k: 'img', page: 23, alt: 'Form' })
+  })
+})
+
+describe('boxes, tables and lists', () => {
+  // A box set in another font: a fee table, then a lettered list, on a right-hand page.
+  const box = { font: 'BoxSans-Italic', size: 10 }
+  const pg: RawPage = { page: 11, items: [
+    it_('Body text before the table runs across the column as usual.', 72, 720),
+    it_('Fees', 84, 700, { ...box, font: 'BoxSans-BoldItalic' }),
+    it_('Examination fee', 88, 684, box), it_('$95', 219, 684, box), it_('Examination fee', 265, 684, box), it_('$60', 391, 684, box),
+    it_('First reschedule', 88, 669, box), it_('$20', 219, 669, box), it_('First reschedule', 265, 669, box), it_('$15', 391, 669, box),
+    it_('Later reschedule', 88, 653, box), it_('$30', 219, 653, box), it_('Later reschedule', 265, 653, box), it_('$30', 391, 653, box),
+    it_('Grounds for discipline include the following:', 72, 600),
+    it_('a.', 99, 580), it_('Making any substantial misrepresentation.', 113, 580),
+    it_('b.', 99, 564), it_('Making any false promises of a character likely to influence, persuade', 113, 564), it_('or induce.', 113, 552),
+    it_('The renewal needs 45 hours, made up of:', 72, 520),
+    it_('•', 87, 500), it_('15 hours in five courses:', 101, 500),
+    it_('º', 109, 483), it_('Agency;', 123, 483),
+    it_('•', 87, 466), it_('the rest in electives.', 101, 466),
+  ] }
+  const b = reflow([pg])
+  const t = b.map(blockText)
+  it('shows a table as its printed picture, keeping its text for screen readers', () => {
+    const img = b.find((x) => x.k === 'img')
+    expect(img).toMatchObject({ k: 'img', page: 11 })
+    expect((img as { alt: string }).alt).toContain('Examination fee · $95 · Examination fee · $60')
+    expect(t.join('\n')).not.toMatch(/^Examination fee/m)
+  })
+  it('keeps lettered items apart, each with its wrapped lines', () => {
+    expect(t).toContain('a. Making any substantial misrepresentation.')
+    expect(t).toContain('b. Making any false promises of a character likely to influence, persuade or induce.')
+  })
+  it('nests sub-items by their indent', () => {
+    expect(b.find((x) => x.k === 'li' && blockText(x).includes('Agency'))).toMatchObject({ lvl: 1 })
+    expect(b.find((x) => x.k === 'li' && blockText(x).includes('electives'))).not.toHaveProperty('lvl')
   })
 })
 
@@ -83,24 +119,36 @@ describe('skim view', () => {
     { k: 'page', page: 1 },
     { k: 'h', text: 'Learning Objectives' }, { k: 'li', runs: [['understand agency;', 0]] },
     { k: 'h', text: 'Introduction to agency' },
-    { k: 'p', runs: [['An ', 0], ['agent', 1], [' acts for another.', 0]] },
+    { k: 'p', runs: [['An ', 0], ['agent', 1], [' acts for another. Agents work hard every day.', 0]] },
     { k: 'p', runs: [['Background with no key term.', 0]] },
+    { k: 'p', runs: [['Some people are exempt from licensing:', 0]] },
+    { k: 'li', runs: [['an attorney rendering legal services;', 0]] }, { k: 'li', runs: [['a resident manager.', 0]] },
+    { k: 'p', runs: [['Acting without a license is punishable by a fine of $20,000. Many people find this surprising.', 0]] },
+    { k: 'p', runs: [['Write to 1651 Exposition Blvd., Sacramento, CA 95815.', 0]] },
     { k: 'def', term: 'agent', runs: [['One who acts for another.', 0]] },
     { k: 'h', text: 'Chapter 2 Summary' }, { k: 'p', runs: [['Plain summary sentence.', 0]] },
     { k: 'p', runs: [['Quiz 1 Covering Chapters 1-3 is located on page 606.', 1]] },
   ]
-  const keep = skimKeep(B)
-  it('keeps key-term paragraphs, definitions and the whole summary; drops the rest', () => {
-    expect(B.filter((_, i) => keep[i]).map(blockText)).toEqual(['[p. 1]', '# Introduction to agency', 'An agent acts for another.', '> agent: One who acts for another.', '# Chapter 2 Summary', 'Plain summary sentence.', 'Quiz 1 Covering Chapters 1-3 is located on page 606.'])
+  const v = skimView(B)
+  const shown = v.filter(Boolean).map((b) => blockText(b!))
+  it('keeps key terms, exam-type facts, whole lists with their lead-in, and the summary', () => {
+    expect(shown).toEqual(['[p. 1]', '# Introduction to agency', 'An agent acts for another.', 'Some people are exempt from licensing:', '• an attorney rendering legal services;', '• a resident manager.', 'Acting without a license is punishable by a fine of $20,000.', '> agent: One who acts for another.', '# Chapter 2 Summary', 'Plain summary sentence.', 'Quiz 1 Covering Chapters 1-3 is located on page 606.'])
   })
-  it('keeps only the sentences that carry a key term', () => {
+  it('knows the exam’s kind of fact', () => {
+    expect(important('The applicant has two years from filing to take the exam.')).toBe(true)
+    expect(important('Fingerprints are not required if the applicant is licensed.')).toBe(true)
+    expect(important('A mobilehome is at least eight feet in width.')).toBe(true)
+    expect(important('This is also known as the Consumer Recovery Account.')).toBe(true)
+    expect(important('Brokers tend to like open houses.')).toBe(false)
+    expect(important('See Chapter 31 for more.')).toBe(false)
+    expect(important('Call (877) 373-4542.')).toBe(false)
+  })
+  it('keeps only the sentences that matter', () => {
     const r = skimRuns([['Agency and representation are synonymous. A broker uses ', 0], ['due diligence', 1], [' for the client. An open listing imposes best efforts.', 0]])
     expect(r.map((x) => x[0]).join('')).toBe('A broker uses due diligence for the client.')
-    expect(r.find((x) => x[1] === 1)?.[0]).toBe('due diligence')
-    expect(skimRuns([['No key term here. None.', 0]])).toEqual([['No key term here. None.', 0]])
   })
   it('spots the book’s optional chapter quizzes', () => {
-    expect(isBookQuiz(B[9])).toBe(true)
+    expect(isBookQuiz(B[14])).toBe(true)
     expect(isBookQuiz(B[4])).toBe(false)
   })
 })

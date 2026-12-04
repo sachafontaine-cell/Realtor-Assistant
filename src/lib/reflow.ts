@@ -10,24 +10,54 @@ export interface RawPage {
   /** Printed page number. */
   page: number
   items: RawItem[]
+  /** Pictures drawn on the page (charts, photos, screenshots): [x0, y0, x1, y1] in PDF points. */
+  images?: [number, number, number, number][]
+}
+
+type M = [number, number, number, number, number, number]
+const mul = (m: M, n: M): M => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]]
+/** Where a page's pictures land, from pdf.js's drawing instructions (each picture fills the unit square of the current transform). */
+export function imageBoxes(fn: number[], args: unknown[][], OPS: Record<string, number>): [number, number, number, number][] {
+  const out: [number, number, number, number][] = []
+  const stack: M[] = []
+  let ctm: M = [1, 0, 0, 1, 0, 0]
+  const paint = new Set([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject])
+  for (let i = 0; i < fn.length; i++) {
+    const op = fn[i]
+    if (op === OPS.save) stack.push(ctm)
+    else if (op === OPS.restore) ctm = stack.pop() ?? ctm
+    else if (op === OPS.transform) ctm = mul(ctm, args[i] as unknown as M)
+    else if (op === OPS.paintFormXObjectBegin) { stack.push(ctm); const m = args[i]?.[0] as unknown as M | undefined; if (m && m.length === 6) ctm = mul(ctm, m) }
+    else if (op === OPS.paintFormXObjectEnd) ctm = stack.pop() ?? ctm
+    else if (paint.has(op)) {
+      const pts = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([x, y]) => [ctm[0] * x + ctm[2] * y + ctm[4], ctm[1] * x + ctm[3] * y + ctm[5]])
+      out.push([Math.min(...pts.map((p) => p[0])), Math.min(...pts.map((p) => p[1])), Math.max(...pts.map((p) => p[0])), Math.max(...pts.map((p) => p[1]))])
+    }
+  }
+  return out
 }
 /** A piece of text and its style: 0 plain, 1 bold, 2 italic, 3 bold italic. */
 export type Run = [string, number]
 export type Block =
-  /** Where a printed page starts. `fig`: the page has a figure, form or table that reads better as the original page. */
-  | { k: 'page'; page: number; fig?: boolean }
+  /** Where a printed page starts. */
+  | { k: 'page'; page: number }
   | { k: 'h'; text: string }
   | { k: 'p'; runs: Run[] }
-  | { k: 'li'; runs: Run[]; num?: boolean }
+  | { k: 'li'; runs: Run[]; num?: boolean; lvl?: number }
   | { k: 'def'; term: string; runs: Run[] }
   | { k: 'terms'; list: string[] }
+  /** A table or form, shown as the printed picture of that part of the page. `box`: [x0, y0, x1, y1] in PDF points (y up). `alt`: its text, row by row. */
+  | { k: 'img'; page: number; box: [number, number, number, number]; alt: string }
 
 interface Line { x0: number; x1: number; y: number; size: number; items: RawItem[]; text: string; bold: boolean }
 type Open = (Block & { k: 'p' | 'li' }) & { x: number; y: number; size: number; tx?: number }
 
 const style = (font: string) => (/bold|black|heavy|semibold|demi/i.test(font) ? 1 : 0) | (/italic|oblique/i.test(font) ? 2 : 0)
-const BULLET = /^[•▪●◦■]\s*/
-const NUMBERED = /^(\d{1,2}[.)]|\([a-z0-9]{1,3}\))\s/
+const BULLET = /^[•▪●◦■º°]\s*/
+/** "1.", "a.", "(b)" at the start of a line. */
+const NUMBERED = /^(\d{1,2}[.)]|[a-z][.)]|\([a-z0-9]{1,3}\))\s/
+/** "Calibri-BoldItalic" → "Calibri". Box and table text is set in a different family from the body. */
+const family = (font: string) => font.replace(/^[A-Z]{6}\+/, '').replace(/[-,](Bold|Italic|Regular|Light|Medium|Semibold|Black|Oblique|Roman|Book).*$/i, '').replace(/(Bold|Italic)+$/i, '')
 const LEADERS = /\s*\.{4,}.*$/
 
 /** The size most of the text is set in. */
@@ -35,6 +65,13 @@ export function bodySize(pages: RawPage[]): number {
   const count = new Map<number, number>()
   for (const p of pages) for (const it of p.items) { if (it.size < 7.5 || it.size >= 22) continue; const s = Math.round(it.size * 2) / 2; count.set(s, (count.get(s) ?? 0) + it.str.length) }
   return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 11
+}
+
+/** The font family most body text is set in. */
+export function bodyFamily(pages: RawPage[], body: number): string {
+  const count = new Map<string, number>()
+  for (const p of pages) for (const it of p.items) if (Math.abs(it.size - body) < 0.8) count.set(family(it.font), (count.get(family(it.font)) ?? 0) + it.str.length)
+  return [...count.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? ''
 }
 
 /** Words written with a hyphen somewhere in the text ("self-help"), so a line break at that hyphen keeps it. */
@@ -55,7 +92,8 @@ function append(runs: Run[], add: Run[], hy: Set<string>) {
     if (m && n) {
       const keep = hy.has(`${m[1]}-${n[1]}`.toLowerCase()) || KEEP_PREFIX.has(m[1].toLowerCase())
       if (!keep) last[0] = last[0].slice(0, -1)
-    } else if (!/\s$/.test(last[0])) last[0] += ' '
+    } else if (/\d-$/.test(last[0]) && /^\d/.test(add[0][0])) { /* "213-620-" + "2072": one number */ }
+    else if (!/\s$/.test(last[0])) last[0] += ' '
   }
   for (const r of add) {
     const prev = runs[runs.length - 1]
@@ -128,7 +166,7 @@ function column(ls: Line[], body: number): { left: number; right: number } | und
 }
 
 /** One page, before joining with its neighbours: the main-column blocks and the margin blocks. */
-function pageBlocks(p: RawPage, body: number, hy: Set<string>): { main: (Block & { top: number })[]; side: (Block & { top: number })[]; fig: boolean } {
+function pageBlocks(p: RawPage, body: number, fam: string, hy: Set<string>, carry: { rel: number | null }, opening: boolean): { main: (Block & { top: number })[]; side: (Block & { top: number })[] } {
   // Some pages draw their text twice (overprint): keep one copy.
   const seen = new Set<string>()
   let items = p.items.filter((i) => {
@@ -145,14 +183,53 @@ function pageBlocks(p: RawPage, body: number, hy: Set<string>): { main: (Block &
   const foot = items.filter((i) => i.str.trim() && i.y <= bottom + 3)
   if (foot.length && foot.every((i) => /^\s*\d+\s*$/.test(i.str))) items = items.filter((i) => i.y > bottom + 3)
 
-  const ls = lines(items)
+  let ls = lines(items)
   const col = column(ls, body)
-  const tiny = p.items.reduce((a, i) => a + (i.size < 7 ? i.str.length : 0), 0)
-  if (!col) return { main: [], side: [], fig: true }
+  // A printed form shrunk onto the page (text under 5.5 points): shown as its picture.
+  const formItems = p.items.filter((i) => i.size < 5.5 && i.str.trim())
+  const form: (Block & { top: number })[] = formItems.reduce((a, i) => a + i.str.length, 0) > 300 ? [{
+    k: 'img', page: p.page, alt: 'Form',
+    box: [Math.min(...formItems.map((i) => i.x)) - 8, Math.min(...formItems.map((i) => i.y)) - 8, Math.max(...formItems.map((i) => i.x + i.w)) + 8, Math.max(...formItems.map((i) => i.y + i.size)) + 8],
+    top: Math.max(...formItems.map((i) => i.y + i.size)) + 8,
+  }] : []
+  if (!col) return { main: form, side: [] }
+  // Charts, photos and screenshots in the text column (small icons and video thumbnails left out).
+  const pics: (Block & { top: number })[] = (opening ? [] : p.images ?? [])
+    .filter(([x0, y0, x1, y1]) => x1 - x0 >= 140 && y1 - y0 >= 70 && x1 > col.left + 40 && x0 < col.right - 40)
+    .filter((b) => !form.some((f) => f.k === 'img' && b[0] >= f.box[0] - 20 && b[2] <= f.box[2] + 20 && b[1] >= f.box[1] - 20 && b[3] <= f.box[3] + 20))
+    .map(([x0, y0, x1, y1]) => ({ k: 'img' as const, page: p.page, alt: 'Picture', box: [x0 - 2, y0 - 2, x1 + 2, y1 + 2] as [number, number, number, number], top: y1 + 2 }))
   // Main-column lines reach into the column; margin lines sit wholly outside it.
   const inMain = (l: Line) => l.x0 >= col.left - 45 && l.x0 < col.right - 40 && l.x1 <= col.right + 10 && l.x1 > col.left + 15
-  const main: (Block & { top: number })[] = []
+  const main: (Block & { top: number })[] = [...form, ...pics]
   const side: (Block & { top: number })[] = []
+
+  // Tables: a box (lines set in a non-body font) with rows of several cells holding amounts.
+  // They're shown as their printed picture, which keeps every row and column exactly right.
+  const boxy = (l: Line) => {
+    const real = l.items.filter((i) => i.str.trim())
+    const other = real.filter((i) => family(i.font) !== fam).reduce((a, i) => a + i.str.length, 0)
+    return other > real.reduce((a, i) => a + i.str.length, 0) / 2
+  }
+  const mainLines = ls.filter(inMain).sort((a, b) => b.y - a.y || a.x0 - b.x0)
+  const groups: Line[][] = []
+  for (const l of mainLines) {
+    const g = groups[groups.length - 1]
+    if (boxy(l) && g && boxy(g[g.length - 1]) && g[g.length - 1].y - l.y <= 30) g.push(l)
+    else if (boxy(l)) groups.push([l])
+  }
+  const tableLines = new Set<Line>()
+  for (const g of groups) {
+    const rows = new Map<number, Line[]>()
+    for (const l of g) { const k = [...rows.keys()].find((y) => Math.abs(y - l.y) <= 1.5) ?? l.y; rows.set(k, [...(rows.get(k) ?? []), l]) }
+    const multi = [...rows.values()].filter((r) => r.length >= 2)
+    const amounts = multi.filter((r) => r.some((l) => /\$\s?\d|\d\s?%|^\s*\d[\d,.]*\s*$/.test(l.text)))
+    if (multi.length < 3 || amounts.length < 2) continue
+    g.forEach((l) => tableLines.add(l))
+    const alt = [...rows.entries()].sort((a, b) => b[0] - a[0]).map(([, r]) => r.sort((a, b) => a.x0 - b.x0).map((l) => l.text.trim()).join(' · ')).join('\n')
+    const y1 = Math.max(...g.map((l) => l.y + l.size))
+    main.push({ k: 'img', page: p.page, alt, box: [Math.min(...g.map((l) => l.x0)) - 10, Math.min(...g.map((l) => l.y)) - 8, Math.max(...g.map((l) => l.x1)) + 10, y1 + 8], top: y1 + 8 })
+  }
+  ls = ls.filter((l) => !tableLines.has(l))
 
   // Key-term lists sit beside a "Key Terms" heading in the margin.
   const ktHead = ls.find((l) => !inMain(l) && l.size >= body + 2.5 && /key\s*terms/i.test(l.text))
@@ -161,6 +238,7 @@ function pageBlocks(p: RawPage, body: number, hy: Set<string>): { main: (Block &
     (LEADERS.test(l.text) || (l.y >= ktHead.y - 160 && l.x1 - l.x0 < (col.right - col.left) * 0.6))
 
   let open: Open | undefined
+  let listBase = 0
   let terms: { x: number; y: number; t: string }[] | undefined
   const close = () => {
     if (terms?.length) {
@@ -189,13 +267,20 @@ function pageBlocks(p: RawPage, body: number, hy: Set<string>): { main: (Block &
       if (bullet) { runs[0][0] = runs[0][0].replace(BULLET, ''); if (!runs[0][0]) runs.shift() }
       const marks = l.items.filter((i) => i.str.trim())
       const tx = (bullet ? marks.find((i) => !/^[•▪●◦■]$/.test(i.str.trim())) : marks.find((i) => !NUMBERED.test(i.str.trim() + ' ') || marks.indexOf(i) > 0))?.x ?? l.x0
+      // Nesting follows the indent (the book's sub-bullet symbols aren't consistent).
+      // A list carried over from the previous page keeps its indent (measured from the text column: left and right pages differ).
+      const prevLi = main[main.length - 1]
+      const base = prevLi?.k === 'li' ? listBase : !main.some((m) => m.k !== 'img') && carry.rel != null ? col.left + carry.rel : l.x0
+      listBase = base
+      const lvl = l.x0 > base + 30 ? 2 : l.x0 > base + 8 ? 1 : 0
       close()
-      open = { k: 'li', runs: [], x: l.x0, y: l.y, size: l.size, tx, ...(numbered ? { num: true } : {}) }
+      open = { k: 'li', runs: [], x: l.x0, y: l.y, size: l.size, tx, ...(numbered ? { num: true } : {}), ...(lvl ? { lvl } : {}) }
       append(open.runs, runs, hy)
       main.push(Object.assign(open, { top: l.y + l.size }))
       continue
     }
-    const near = open && open.y - l.y <= body * 1.5
+    // Lines of one paragraph are closer than the gap between paragraphs (box text is set smaller and tighter).
+    const near = open && open.y - l.y <= Math.max(open.size, l.size) * 1.45
     // A bullet's wrapped lines sit indented under its text (or, if the bullet and text came as one piece, just indented).
     const fits = open && (open.k === 'li' ? l.x0 > open.x + 1 && l.x0 < Math.max(open.tx ?? 0, open.x + 24) + 6 : Math.abs(l.x0 - open.x) < 4)
     if (open && near && fits) { append(open.runs, runs, hy); open.y = l.y; continue }
@@ -205,6 +290,8 @@ function pageBlocks(p: RawPage, body: number, hy: Set<string>): { main: (Block &
     main.push(Object.assign(open, { top: l.y + l.size }))
   }
   close()
+  const lastMain = main[main.length - 1]
+  carry.rel = lastMain?.k === 'li' ? listBase - col.left : null
 
   // The margin: headings (large) and glossary definitions (small, the term in bold first).
   let sh: { block: Block & { top: number }; y: number; size: number; term: boolean } | undefined
@@ -228,12 +315,9 @@ function pageBlocks(p: RawPage, body: number, hy: Set<string>): { main: (Block &
     const b = { k: 'def' as const, term: l.bold ? l.text.trim() : '', runs: l.bold ? [] : runs, top: l.y + l.size }
     side.push(b); sh = { block: b, y: l.y, size: l.size, term: l.bold }
   }
-  // How much of the page's text made it into blocks: a figure or table leaves words behind.
-  const kept = words([...main, ...side].map((b) => blockText(b)).join(' '))
-  const all = words(ls.filter((l) => l.size > body - 1.6 || inMain(l)).map((l) => l.text.replace(LEADERS, '')).join(' '))
-  const fig = tiny > 300 || kept < all * 0.9 || kept < 60
+  main.sort((a, b) => b.top - a.top)
   // A margin note with no bold term reads as a plain paragraph.
-  return { fig, main, side: side.map((b) => (b.k === 'def' && !b.term ? { k: 'p', runs: b.runs, top: b.top } : b.k === 'def' && !b.runs.length ? { k: 'h', text: b.term, top: b.top } : b)) }
+  return { main, side: side.map((b) => (b.k === 'def' && !b.term ? { k: 'p', runs: b.runs, top: b.top } : b.k === 'def' && !b.runs.length ? { k: 'h', text: b.term, top: b.top } : b)) }
 }
 
 const words = (s: string) => (s.match(/[A-Za-z]{3,}/g) ?? []).length
@@ -242,11 +326,13 @@ const ends = (runs: Run[]) => /[.:;?!"”)\]]\s*$/.test(runs[runs.length - 1]?.[
 /** A run of pages (a chapter) as one flow of blocks. */
 export function reflow(pages: RawPage[]): Block[] {
   const body = bodySize(pages)
+  const fam = bodyFamily(pages, body)
   const hy = hyphenated(pages)
   const out: Block[] = []
   let last: (Block & { k: 'p' | 'li' }) | undefined
+  const carry = { rel: null as number | null }
   for (const p of pages) {
-    const { main, side, fig } = pageBlocks(p, body, hy)
+    const { main, side } = pageBlocks(p, body, fam, hy, carry, p === pages[0])
     // A sentence carried over from the previous page joins its paragraph or bullet.
     const first = main[0]
     if (last && first?.k === 'p' && !ends(last.runs) && /^[a-z(“"'’,;]/.test(first.runs[0]?.[0] ?? '')) {
@@ -260,11 +346,14 @@ export function reflow(pages: RawPage[]): Block[] {
     for (const m of main) {
       // Never split a list: a margin box beside a list item waits until the list ends.
       const midList = m.k === 'li' && flow[flow.length - 1]?.k === 'li'
-      while (!midList && si < sides.length && sides[si].top + 2 >= m.top) flow.push(strip(sides[si++]))
+      // A margin heading sits level with its paragraph, give or take a few points.
+      // A table's title sits in the margin anywhere along the table's height.
+      const reach = m.k === 'img' ? m.box[1] : m.top - 8
+      while (!midList && si < sides.length && sides[si].top >= reach) flow.push(strip(sides[si++]))
       flow.push(strip(m))
     }
     while (si < sides.length) flow.push(strip(sides[si++]))
-    out.push({ k: 'page', page: p.page, ...(fig ? { fig: true } : {}) }, ...flow)
+    out.push({ k: 'page', page: p.page }, ...flow)
     const tail = [...flow].reverse().find((b) => b.k === 'p' || b.k === 'li' || b.k === 'h')
     last = tail && (tail.k === 'p' || tail.k === 'li') && main.length ? tail : undefined
   }
@@ -278,46 +367,39 @@ function strip<B extends Block>(b: B & { top?: number; x?: number; y?: number; s
 
 /** Plain text of a block, for search and tests. */
 export const blockText = (b: Block): string =>
-  b.k === 'page' ? `[p. ${b.page}]` : b.k === 'h' ? `# ${b.text}` : b.k === 'terms' ? `Terms: ${b.list.join(' | ')}` : b.k === 'def' ? `> ${b.term}: ${b.runs.map((r) => r[0]).join('')}` : `${b.k === 'li' && !b.num ? '• ' : ''}${b.runs.map((r) => r[0]).join('')}`
+  b.k === 'page' ? `[p. ${b.page}]` : b.k === 'img' ? `[table: ${b.alt.replace(/\n/g, ' / ')}]` : b.k === 'h' ? `# ${b.text}` : b.k === 'terms' ? `Terms: ${b.list.join(' | ')}` : b.k === 'def' ? `> ${b.term}: ${b.runs.map((r) => r[0]).join('')}` : `${b.k === 'li' ? '  '.repeat(b.lvl ?? 0) + (b.num ? '' : '• ') : ''}${b.runs.map((r) => r[0]).join('')}`
 
 /** The book's own chapter quizzes ("Quiz 1 Covering Chapters 1-3 is located on page 606."): optional, not required. */
 export const isBookQuiz = (b: Block) => b.k === 'p' && /^\s*Quiz \d+ Covering Chapters/i.test(b.runs.map((r) => r[0]).join(''))
 
+/** Bold that isn't a key term: the publisher's form references ("RPI Form 404"). */
+const notKey = (t: string) => /^\s*(RPI|RPI Form|Form)\b/.test(t) || t.trim().length <= 2
 /**
- * Skim view, enough for an open-book final: headings, margin definitions, key-term lists, the
- * paragraphs that introduce a bold key term, and the chapter summary in full. A heading with
- * nothing kept under it is dropped too. Returns which blocks to show.
+ * Sentences worth keeping when skimming, beyond the bold key terms: the exam's kind of facts.
+ * Numbers (amounts, deadlines, percentages, sizes), rules ("required", "may not", "exempt",
+ * "unless"…), and terms defined in passing ("known as", "called").
  */
-export function skimKeep(blocks: Block[]): boolean[] {
-  let summary = false
-  const keep = blocks.map((b) => {
-    if (b.k === 'h') { summary = /summary/i.test(b.text); return true }
-    if (b.k === 'page' || b.k === 'def' || b.k === 'terms' || summary || isBookQuiz(b)) return true
-    return b.runs.some(([t, st]) => (st & 1) === 1 && t.trim().length > 2)
-  })
-  for (let i = 0; i < blocks.length; i++) {
-    if (blocks[i].k !== 'h') continue
-    let j = i + 1, any = false
-    for (; j < blocks.length && blocks[j].k !== 'h'; j++) if (keep[j] && blocks[j].k !== 'page') { any = true; break }
-    if (!any) keep[i] = false
-  }
-  return keep
+export function important(sentence: string): boolean {
+  // Addresses, phone numbers and web addresses aren't exam material.
+  if (/\b(Blvd|Street|Suite|Room|Avenue|Ave\.)\b|\b[A-Z]{2} \d{5}\b|\(\d{3}\)|\d{3}-\d{3}-\d{4}|www\.|https?:/.test(sentence)) return false
+  const t = sentence.replace(/\[[^\]]*\]/g, ' ').replace(/\b(Chapter|Form|Section|§|Title|Code)\s*§?\s*[\d.()a-z-]+/gi, ' ')
+  if (/\d/.test(t)) return true
+  if (/\b(one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|fifteen|eighteen|twenty|thirty|forty|fifty|sixty|ninety|one-half|half|a third|a quarter)[- ](\w+[- ])?(years?|months?|days?|hours?|weeks?|percent|feet|foot|units?|times|courses?|semesters?|consecutive)\b/i.test(t)) return true
+  if (/\b(required?|requires|requirements?|must|needs? to|may not|cannot|can ?not|shall|prohibit\w*|illegal|unlawful|void(able)?|exempt\w*|unless|except|only if|at least|no more than|at most|within|liable|liability|guilty|penalt\w+|punishable|fine[ds]?|revok\w+|revocation|suspen\w+|disciplin\w+)\b/i.test(t)) return true
+  return /\b(is|are) (called|known as|referred to as|defined as)\b|\balso (called|known as)\b/i.test(t)
 }
 
-/** Skim view of a paragraph: only the sentences that carry a bold key term (all of it if none is bold). */
-export function skimRuns(runs: Run[]): Run[] {
-  const text = runs.map((r) => r[0]).join('')
-  const bold: [number, number][] = []
-  let at = 0
-  for (const [t, st] of runs) { if ((st & 1) === 1 && t.trim().length > 2) bold.push([at, at + t.length]); at += t.length }
-  if (!bold.length) return runs
+const sentences = (text: string) => {
   const cuts = [0]
-  for (const m of text.matchAll(/[.!?][”"’)]?\s+(?=[A-Z“"(])/g)) cuts.push(m.index! + m[0].length)
+  for (const m of text.matchAll(/[.!?:][”"’)]?\s+(?=[A-Z“"(])/g)) cuts.push(m.index! + m[0].length)
   cuts.push(text.length)
+  return cuts.slice(0, -1).map((a, i) => [a, cuts[i + 1]] as [number, number])
+}
+
+/** The runs between two character offsets. */
+function slice(runs: Run[], ranges: [number, number][]): Run[] {
   const out: Run[] = []
-  for (let i = 0; i < cuts.length - 1; i++) {
-    const a = cuts[i], b = cuts[i + 1]
-    if (!bold.some(([x, y]) => x < b && y > a)) continue
+  for (const [a, b] of ranges) {
     let pos = 0
     for (const [t, st] of runs) {
       const s0 = pos
@@ -330,5 +412,78 @@ export function skimRuns(runs: Run[]): Run[] {
     }
   }
   if (out.length) out[out.length - 1][0] = out[out.length - 1][0].trimEnd()
+  return out
+}
+
+/** Skim view of a paragraph: the sentences with a key term or an exam-type fact (plus its last sentence when it introduces a list). */
+export function skimRuns(runs: Run[], withLast = false): Run[] {
+  const text = runs.map((r) => r[0]).join('')
+  const bold: [number, number][] = []
+  let at = 0
+  for (const [t, st] of runs) { if ((st & 1) === 1 && !notKey(t)) bold.push([at, at + t.length]); at += t.length }
+  const ss = sentences(text)
+  const keep = ss.filter(([a, b], i) => bold.some(([x, y]) => x < b && y > a) || important(text.slice(a, b)) || (withLast && i === ss.length - 1))
+  return keep.length === ss.length ? runs : slice(runs, keep)
+}
+
+const runsOf = (b: Block) => (b.k === 'p' || b.k === 'li' || b.k === 'def' ? b.runs : [])
+const hasKey = (b: Block) => runsOf(b).some(([t, st]) => (st & 1) === 1 && !notKey(t))
+const textOf = (b: Block) => runsOf(b).map((r) => r[0]).join('')
+
+/**
+ * Skim view, enough to pass the open-book final and to know the facts the state exam asks:
+ * headings, definitions, key-term lists, tables (as printed), the chapter summary in full, and
+ * from the rest the sentences with a bold key term or an exam-type fact. A list is kept whole
+ * when its lead-in or any item matters (with the lead-in), so a list never loses its context.
+ * Everything kept is the book's own wording. Returns each block as shown, or null when hidden.
+ */
+export function skimView(blocks: Block[]): (Block | null)[] {
+  const out: (Block | null)[] = blocks.map(() => null)
+  let summary = false, preview = false
+  for (let i = 0; i < blocks.length; i++) {
+    const b = blocks[i]
+    // "Learning Objectives" previews the chapter; the facts come later.
+    if (b.k === 'h') { summary = /summary/i.test(b.text); preview = /learning objectives/i.test(b.text); out[i] = b; continue }
+    if (preview && b.k !== 'page') continue
+    // Tables and forms carry facts; pictures (screenshots, photos) are left to Full text.
+    if (b.k === 'img' && b.alt === 'Picture') continue
+    if (b.k === 'page' || b.k === 'def' || b.k === 'terms' || b.k === 'img' || summary || isBookQuiz(b)) { out[i] = b; continue }
+    if (b.k === 'li') {
+      // The whole run of list items, and the paragraph that introduces it.
+      let j = i
+      while (j < blocks.length && (blocks[j].k === 'li' || (blocks[j].k === 'page' && blocks[j + 1]?.k === 'li'))) j++
+      const items = blocks.slice(i, j)
+      const lead = i > 0 && blocks[i - 1].k === 'p' ? i - 1 : -1
+      const leadText = lead >= 0 ? textOf(blocks[lead]) : ''
+      const leadKeeps = lead >= 0 && /:\s*$/.test(leadText) && (hasKey(blocks[lead]) || important(leadText.split(/(?<=[.!?])\s+/).pop() ?? ''))
+      if (leadKeeps || items.some((x) => hasKey(x) || important(textOf(x)))) {
+        for (let k = i; k < j; k++) out[k] = blocks[k]
+        if (lead >= 0) { const lb = blocks[lead] as Block & { k: 'p' }; out[lead] = { ...lb, runs: skimRuns(lb.runs, true) } }
+      }
+      i = j - 1
+      continue
+    }
+    if (b.k === 'p') {
+      const r = skimRuns(b.runs)
+      if (r.length && r.some(([t]) => t.trim())) out[i] = { ...b, runs: r }
+      // A paragraph left with nothing still shows when it introduces a list that's kept (handled above).
+      if (r.length === b.runs.length && !hasKey(b) && !sentences(textOf(b)).some(([x, y]) => important(textOf(b).slice(x, y)))) out[i] = null
+    }
+  }
+  // Cross-references to forms and chapters ("[See RPI Form 404]") are left out of the skim.
+  for (let i = 0; i < out.length; i++) {
+    const b = out[i]
+    if (b && (b.k === 'p' || b.k === 'li')) {
+      const runs = b.runs.map(([t, st]) => [t.replace(/\s*\[See [^\]]*\]/g, ''), st] as Run).filter(([t]) => t)
+      out[i] = runs.some(([t]) => t.trim()) ? { ...b, runs } : null
+    }
+  }
+  // A heading with nothing shown under it is dropped too.
+  for (let i = 0; i < blocks.length; i++) {
+    if (blocks[i].k !== 'h') continue
+    let any = false
+    for (let j = i + 1; j < blocks.length && blocks[j].k !== 'h'; j++) if (out[j] && blocks[j].k !== 'page') { any = true; break }
+    if (!any) out[i] = null
+  }
   return out
 }

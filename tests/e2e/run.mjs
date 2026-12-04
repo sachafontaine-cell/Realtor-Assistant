@@ -163,9 +163,10 @@ await test('textbook: download once, read as phone text, see a page as printed, 
   await p.getByRole('button', { name: 'Read the Principles textbook from page 1' }).click()
   await p.getByRole('button', { name: 'Download the book' }).click()
   await p.getByRole('heading', { name: 'Getting licensed' }).waitFor()
-  // Skim is the default: the bullets (no key term) are hidden; Full text shows every paragraph.
+  // Skim is the default; a list whose items carry a rule ("required") stays whole, with its lead-in.
   expect(await p.getByRole('button', { name: 'Skim', exact: true }).getAttribute('aria-pressed') === 'true', 'skim by default')
-  expect(await p.locator('.reader ul li').count() === 0, 'skim hides plain bullets')
+  expect(await p.locator('.reader ul li').count() === 3, 'skim keeps the whole list of requirements')
+  expect((await text(p)).includes('Before applying, an applicant gathers:'), 'with its lead-in')
   await p.getByRole('button', { name: 'Full text' }).click()
   const t = await text(p)
   expect(t.includes('the applicant has one year to apply for the license itself.'), 'a sentence carried over a page reads as one')
@@ -175,8 +176,9 @@ await test('textbook: download once, read as phone text, see a page as printed, 
   expect(await p.locator('.reader ul li').count() === 3, 'three bullets')
   expect(await p.locator('.reader .pg').count() === 3, 'a marker for each printed page')
   await shot(p, '20-reader')
-  // Page 3 is mostly a form: it's shown as printed.
-  await p.getByRole('button', { name: /Figure or table/ }).click()
+  // Page 3 is mostly a form: its picture is right in the text; tap to zoom.
+  await p.waitForFunction(() => (document.querySelector('.reader .printed canvas')?.width ?? 0) > 300)
+  await p.locator('.reader .printed button').first().click()
   await p.getByRole('dialog', { name: 'Page 3' }).waitFor()
   await p.waitForFunction(() => (document.querySelector('.pageview canvas')?.width ?? 0) > 300)
   await shot(p, '21-original-page')

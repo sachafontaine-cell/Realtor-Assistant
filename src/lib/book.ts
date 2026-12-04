@@ -5,7 +5,7 @@
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import type { CourseId } from './model'
 import { OUTLINES } from './outlines'
-import { reflow, type Block, type RawPage } from './reflow'
+import { imageBoxes, reflow, type Block, type RawPage } from './reflow'
 
 const CACHE = 'ai-realtor-books'
 const hasCaches = () => typeof caches !== 'undefined'
@@ -95,7 +95,8 @@ function doc(id: CourseId): Promise<PDFDocumentProxy> {
 /** A page's text with positions, sizes and fonts. */
 async function rawPage(d: PDFDocumentProxy, index: number, printed: number): Promise<RawPage> {
   const pg = await d.getPage(index)
-  await pg.getOperatorList() // loads the fonts, so their names are known
+  const ops = await pg.getOperatorList() // also loads the fonts, so their names are known
+  const images = imageBoxes(ops.fnArray, ops.argsArray, (await pdfjs()).OPS as unknown as Record<string, number>)
   const tc = await pg.getTextContent()
   const items = []
   for (const it of tc.items) {
@@ -106,7 +107,7 @@ async function rawPage(d: PDFDocumentProxy, index: number, printed: number): Pro
     items.push({ str: it.str, x, y, w: it.width, size: Math.hypot(c, dd), font })
   }
   pg.cleanup()
-  return { page: printed, items }
+  return { page: printed, items, images }
 }
 
 /** Printed page range of chapter `ch` (1-based). */
@@ -147,6 +148,23 @@ export async function renderPage(id: CourseId, printed: number, canvas: HTMLCanv
   canvas.style.width = `${width}px`
   canvas.style.height = `${Math.floor(viewport.height / dpr)}px`
   await pg.render({ canvas, viewport }).promise
+  pg.cleanup()
+}
+
+/** Draws one part of a printed page (a table or form): `box` is [x0, y0, x1, y1] in PDF points, shown `width` CSS pixels wide. */
+export async function renderRegion(id: CourseId, printed: number, box: [number, number, number, number], canvas: HTMLCanvasElement, width: number): Promise<void> {
+  const d = await doc(id)
+  const pg = await d.getPage(printed + OUTLINES[id]!.offset)
+  const [x0, y0, x1, y1] = box
+  const dpr = Math.min(3, globalThis.devicePixelRatio || 1)
+  const scale = (width / (x1 - x0)) * dpr
+  const viewport = pg.getViewport({ scale })
+  const [vx, vy] = viewport.convertToViewportPoint(x0, y1)
+  canvas.width = Math.ceil((x1 - x0) * scale)
+  canvas.height = Math.ceil((y1 - y0) * scale)
+  canvas.style.width = `${width}px`
+  canvas.style.height = `${Math.round(canvas.height / dpr)}px`
+  await pg.render({ canvas, viewport, transform: [1, 0, 0, 1, -vx, -vy] }).promise
   pg.cleanup()
 }
 

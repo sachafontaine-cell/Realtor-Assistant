@@ -1,14 +1,14 @@
 // The textbook, in the app: one chapter at a time as phone-sized text, opening where you left off.
 // Key terms stand out, glossary definitions sit beside the text they explain, and every printed
-// page is marked so the original page (figures, forms) is one tap away.
+// page is marked, and tables and forms appear as their printed picture right in the text.
 import { useEffect, useLayoutEffect, useRef, useState } from 'preact/hooks'
 import type { ComponentChildren } from 'preact'
 import { courses, facts, logs, setChaptersDone, setReadSpot } from '../lib/data'
-import { chapter, downloadBook, hasBook, renderPage, BOOK_MB } from '../lib/book'
+import { chapter, downloadBook, hasBook, renderPage, renderRegion, BOOK_MB } from '../lib/book'
 import { chaptersDone, bookSpot } from '../lib/chapters'
 import { OUTLINES } from '../lib/outlines'
 import { COURSES, type CourseId } from '../lib/model'
-import { isBookQuiz, skimKeep, skimRuns, type Block, type Run } from '../lib/reflow'
+import { isBookQuiz, skimView, type Block, type Run } from '../lib/reflow'
 import { go, isOpen, open, overlays, route, type Route } from '../lib/nav'
 import { Icon, Seg, Sheet, Spinner } from '../ui'
 
@@ -150,7 +150,7 @@ export function Reader() {
               <a class="link small" href={`${o.url}#page=${o.chapters[ch - 1][1] + o.offset}`} target="_blank" rel="noopener">Open the PDF instead</a>
             </div>
           )}
-          {stage === 'ready' && <Blocks blocks={blocks} keep={mode === 'skim' ? skimKeep(blocks) : undefined} onPage={(p) => open({ kind: 'page', arg: String(p) })} />}
+          {stage === 'ready' && <Blocks id={id} view={mode === 'skim' ? skimView(blocks) : blocks} onPage={(p) => open({ kind: 'page', arg: String(p) })} />}
 
           {stage === 'ready' && (
             <footer class="reader-end stack">
@@ -179,35 +179,51 @@ function runs(rs: Run[]): ComponentChildren {
   })
 }
 
-/** The chapter's blocks; consecutive list items become one list. Each top block carries its index for the bookmark. */
-function Blocks({ blocks, keep, onPage }: { blocks: Block[]; keep?: boolean[]; onPage: (p: number) => void }) {
+/** The chapter's blocks as shown (null = hidden in Skim); consecutive list items become one list. Each carries its index for the bookmark. */
+function Blocks({ id, view, onPage }: { id: CourseId; view: (Block | null)[]; onPage: (p: number) => void }) {
   const out: ComponentChildren[] = []
-  for (let i = 0; i < blocks.length; i++) {
-    const b = blocks[i]
-    if (keep && !keep[i]) continue
+  for (let i = 0; i < view.length; i++) {
+    const b = view[i]
+    if (!b) continue
     if (b.k === 'li') {
       const items: { b: Block & { k: 'li' }; i: number }[] = []
-      while (i < blocks.length && blocks[i].k === 'li') { if (!keep || keep[i]) items.push({ b: blocks[i] as Block & { k: 'li' }, i }); i++ }
+      while (i < view.length && view[i]?.k === 'li') { items.push({ b: view[i] as Block & { k: 'li' }, i }); i++ }
       i--
-      if (!items.length) continue
       const Tag = items[0].b.num ? 'ol' : 'ul'
-      out.push(<Tag class={items[0].b.num ? 'numbered' : undefined}>{items.map((x) => <li data-i={x.i}>{runs(keep ? skimRuns(x.b.runs) : x.b.runs)}</li>)}</Tag>)
+      out.push(<Tag class={items[0].b.num ? 'numbered' : undefined}>{items.map((x) => <li data-i={x.i} class={x.b.lvl ? `lvl${x.b.lvl}` : undefined}>{runs(x.b.runs)}</li>)}</Tag>)
       continue
     }
     if (b.k === 'page') {
-      out.push(
-        <div class={`pg${b.fig ? ' fig' : ''}`} data-i={i} data-page={b.page}>
-          <span>p. {b.page}</span>
-          <button class="press" onClick={() => onPage(b.page)}>{b.fig ? <><Icon.book />Figure or table: see page</> : 'Original page'}</button>
-        </div>,
-      )
-    } else if (b.k === 'h') out.push(<h2 data-i={i}>{b.text}</h2>)
+      out.push(<div class="pg" data-i={i} data-page={b.page}><span>p. {b.page}</span><button class="press" onClick={() => onPage(b.page)}>Original page</button></div>)
+    } else if (b.k === 'img') out.push(<Printed id={id} b={b} i={i} onOpen={() => onPage(b.page)} />)
+    else if (b.k === 'h') out.push(<h2 data-i={i}>{b.text}</h2>)
     else if (b.k === 'p' && isBookQuiz(b)) out.push(<p class="optional" data-i={i}><span class="chip plain">Optional</span> {runs(b.runs)} Not required: skip it.</p>)
-    else if (b.k === 'p') out.push(<p data-i={i}>{runs(keep ? skimRuns(b.runs) : b.runs)}</p>)
+    else if (b.k === 'p') out.push(<p data-i={i}>{runs(b.runs)}</p>)
     else if (b.k === 'def') out.push(<aside class="def" data-i={i}><b>{b.term}</b> {runs(b.runs)}</aside>)
     else if (b.k === 'terms') out.push(<div class="terms" data-i={i}>{b.list.map((t) => <span>{t}</span>)}</div>)
   }
   return <>{out}</>
+}
+
+/** A table or form as printed: drawn from the book page, full width, tap to zoom. Its text is there for screen readers. */
+function Printed({ id, b, i, onOpen }: { id: CourseId; b: Block & { k: 'img' }; i: number; onOpen: () => void }) {
+  const kind = b.alt === 'Picture' ? 'Picture' : b.alt === 'Form' ? 'Form' : 'Table'
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const box = useRef<HTMLButtonElement>(null)
+  const [ok, setOk] = useState(true)
+  useEffect(() => {
+    const w = Math.min(box.current?.clientWidth || 340, 640)
+    if (canvas.current) renderRegion(id, b.page, b.box, canvas.current, w).catch(() => setOk(false))
+  }, [b])
+  return (
+    <figure class="printed" data-i={i}>
+      <button class="press" ref={box} onClick={onOpen} aria-label={`${kind} from page ${b.page}. Tap to zoom.`}>
+        <canvas ref={canvas} role="img" aria-label={b.alt} />
+      </button>
+      {!ok && <pre class="alt">{b.alt}</pre>}
+      <figcaption>{kind} from p. {b.page} · tap to zoom</figcaption>
+    </figure>
+  )
 }
 
 function TocSheet({ id, ch, done, onPick }: { id: CourseId; ch: number; done: number; onPick: (k: number) => void }) {
