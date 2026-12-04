@@ -9,7 +9,8 @@ import { chaptersDone, bookSpot } from '../lib/chapters'
 import { OUTLINES } from '../lib/outlines'
 import { COURSES, type CourseId } from '../lib/model'
 import { isBookQuiz, picksMatch, skimView, type Block, type Run } from '../lib/reflow'
-import { SKIM_PICKS } from '../lib/picks'
+import { CHAPTER_TOPICS, SKIM_PICKS } from '../lib/picks'
+import { startChapterQuiz } from '../lib/session'
 import { TOPICS } from '../lib/content'
 import { bullets } from './topic'
 import { go, isOpen, open, overlays, route, type Route } from '../lib/nav'
@@ -108,9 +109,20 @@ export function Reader() {
   const toChapter = (k: number) => { const st = history.state; go('read', `${id}.${k}`, true); history.replaceState(st, '') }
   const finish = () => { setChaptersDone(id, Math.max(done, ch)); setReadSpot(id, undefined, undefined); setJustDone(true) }
   const spot = bookSpot(c, done)
-  const picks = SKIM_PICKS[`${id}.${ch}`]
+  const key0 = `${id}.${ch}`
+  const picks = SKIM_PICKS[key0]
   // The app's exam notes for the topics this chapter covers (written from DRE's exam outline).
   const notes = TOPICS.filter((t) => t.book?.[0] === id && t.book[1] === ch && !t.id.startsWith('math.'))
+  // The chapter quiz: questions on the exam topics this chapter covers.
+  const quizTopics = CHAPTER_TOPICS[key0] ?? notes.map((t) => t.id)
+  const [quizBusy, setQuizBusy] = useState(false)
+  const [quizNote, setQuizNote] = useState('')
+  const quiz = async () => {
+    setQuizBusy(true); setQuizNote('')
+    const ok = await startChapterQuiz(`Chapter ${ch} quiz`, quizTopics)
+    setQuizBusy(false)
+    if (ok) go('session'); else setQuizNote('No questions for this chapter yet. Add an AI key in Settings and they’ll be written for you.')
+  }
 
   return (
     <div class="reader-wrap">
@@ -174,7 +186,9 @@ export function Reader() {
             <footer class="reader-end stack">
               {ch > done && !justDone && <button class="btn btn-primary btn-big press" onClick={finish}><Icon.check />Done with chapter {ch}</button>}
               {(justDone || ch <= done) && <p class="verdict ok" role="status"><b><Icon.check />Chapter {ch} is done</b><span>{done >= ch ? `${done} of ${n} chapters done in ${name}.` : ''}</span></p>}
-              {ch < n && <button class={`btn ${justDone || ch <= done ? 'btn-primary btn-big' : 'btn-quiet'} press`} onClick={() => toChapter(ch + 1)}>Next: Ch. {ch + 1}, {o.chapters[ch][0]}</button>}
+              {quizTopics.length > 0 && <button class={`btn ${justDone || ch <= done ? 'btn-primary btn-big' : 'btn-secondary'} press`} disabled={quizBusy} onClick={quiz}>{quizBusy ? <><Spinner /> Getting questions…</> : `Quiz me on chapter ${ch}`}</button>}
+              {quizNote && <p class="muted small" role="status">{quizNote}</p>}
+              {ch < n && <button class={`btn ${(justDone || ch <= done) && !quizTopics.length ? 'btn-primary btn-big' : 'btn-quiet'} press`} onClick={() => toChapter(ch + 1)}>Next: Ch. {ch + 1}, {o.chapters[ch][0]}</button>}
               {ch > 1 && <button class="link press" style={{ alignSelf: 'center' }} onClick={() => toChapter(ch - 1)}>Previous chapter</button>}
               {spot && ch !== done + 1 && done < n && <button class="link press" style={{ alignSelf: 'center' }} onClick={() => toChapter(done + 1)}>Back to where you’re up to (ch. {done + 1})</button>}
             </footer>

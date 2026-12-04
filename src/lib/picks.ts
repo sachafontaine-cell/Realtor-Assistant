@@ -38,3 +38,10 @@ export const SKIM_PICKS: Record<string, Set<string>> = {
     1194n1u 1xp38ru 18q5to9 10yo1qx 1j9dmp6
   `),
 }
+
+/** The exam topics each hand-checked chapter covers (they drive the chapter quiz). Other chapters use the topics' own chapter. */
+export const CHAPTER_TOPICS: Record<string, string[]> = {
+  'principles.1': ['practice.license', 'agency.supervision'],
+  'principles.2': ['agency.creation', 'agency.duties'],
+  'principles.3': ['agency.disclosure', 'agency.duties'],
+}

@@ -28,6 +28,8 @@ export interface Live {
   gen?: { busy: boolean; note: string }
   endsAt?: number
   topic?: string
+  /** A title for the quiz ("Chapter 3 quiz"). */
+  title?: string
 }
 
 const KEY = 'ai-realtor.live'
@@ -134,6 +136,19 @@ export function startMock(n = settings.get().mockSize) {
     ...(pick.questions.length < n ? { gen: { busy: false, note: `Only ${pick.questions.length} questions are available for a ${n}-question mock${settings.get().apiKey ? ': more are being written for next time.' : '. Add an AI key in Settings for full-size mocks.'}` } } : {}) })
   saveSession(rec)
   if (pick.short.length) void topUp(pick.short.flatMap((c) => topicsIn(c as CatId).map((t) => t.id).filter((t) => !t.startsWith('math.'))).slice(0, 4))
+}
+
+/** A quiz on a chapter just read: up to `n` questions on its exam topics (more are written first if the bank is thin). */
+export async function startChapterQuiz(title: string, topics: string[], n = 8): Promise<boolean> {
+  const pick = () => bank().filter((q) => topics.includes(q.topic))
+  let pool = pick()
+  if (pool.length < 5 && settings.get().apiKey) { await topUp(topics.slice(0, 4), 8); pool = pick() }
+  if (!pool.length) return false
+  const day = today.get()
+  const rec: SessionRec = { id: uid(), day, at: Date.now(), kind: 'practice', studyMin: 0 }
+  const weakBefore = activeWeak(weakTopics(attempts.get(), day)).map((w) => w.topic)
+  live.set({ id: rec.id, kind: 'practice', steps: ['quiz', 'recap'], step: 'quiz', at: rec.at, review: [], quiz: [...pool].sort(() => Math.random() - 0.5).slice(0, n), math: [], weakBefore, rec, topic: topics[0], title })
+  return true
 }
 
 /** Five questions on one topic (Progress → Practice now). */

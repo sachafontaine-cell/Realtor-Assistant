@@ -45,7 +45,7 @@ export function SessionScreen() {
       )}
       {l.step === 'study' && <ReadStep />}
       {l.step === 'quiz' && (
-        <QuizRunner key={`quiz-${l.quiz.length}`} title={l.kind === 'mock' ? 'Mock exam' : l.kind === 'practice' ? `Practice: ${topic(l.topic ?? '')?.name ?? ''}` : 'Quiz'} questions={l.quiz}
+        <QuizRunner key={`quiz-${l.quiz.length}`} title={l.kind === 'mock' ? 'Mock exam' : l.kind === 'practice' ? l.title ?? `Practice: ${topic(l.topic ?? '')?.name ?? ''}` : 'Quiz'} questions={l.quiz}
           mode={l.kind === 'mock' ? 'mock' : l.kind === 'practice' ? 'practice' : 'quiz'} timed={l.kind === 'mock'} endsAt={l.endsAt} session={l.id}
           onDone={(r) => { patchRec({ quiz: { n: r.n, correct: r.correct }, ...(l.kind !== 'daily' ? { end: Date.now() } : {}) }); nextStep() }} />
       )}
