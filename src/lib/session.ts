@@ -140,9 +140,11 @@ export function startMock(n = settings.get().mockSize) {
 
 /** A quiz on a chapter just read: up to `n` questions on its exam topics (more are written first if the bank is thin). */
 export async function startChapterQuiz(title: string, topics: string[], n = 8): Promise<boolean> {
-  const pick = () => bank().filter((q) => topics.includes(q.topic))
+  const words = topics.filter((t) => !t.startsWith('math.'))
+  const sums = topics.filter((t) => t.startsWith('math.'))
+  const pick = () => [...bank().filter((q) => words.includes(q.topic)), ...sums.flatMap((t, i) => mathFor(t, seed() + i, 2))]
   let pool = pick()
-  if (pool.length < 5 && settings.get().apiKey) { await topUp(topics.slice(0, 4), 8); pool = pick() }
+  if (pool.length < 5 && words.length && settings.get().apiKey) { await topUp(words.slice(0, 4), 8); pool = pick() }
   if (!pool.length) return false
   const day = today.get()
   const rec: SessionRec = { id: uid(), day, at: Date.now(), kind: 'practice', studyMin: 0 }
