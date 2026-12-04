@@ -16,7 +16,7 @@ const HANDOUT: Day = '2026-12-04'
 
 type Seed = Omit<Fact, 'history'>
 const SEEDS: Seed[] = [
-  { key: 'course.hours', label: 'Hours per course', value: 45, unit: 'hours', tier: 'official', source: 'DRE: salesperson education (3 courses × 45 hours)', url: DRE_COMBO, verifiedOn: CHECKED },
+  { key: 'course.hours', label: 'Reading time per course', value: 30, unit: 'hours', tier: 'estimate', source: 'Your target: enough to pass each open-book final comfortably (60% needed). The school’s advice: read just enough for the final and save your effort for the state exam.', url: E2P, verifiedOn: HANDOUT, note: 'DRE calls each course 45 hours, but nobody checks reading time: only the final counts. Raise this if practice finals feel tight.' },
   { key: 'course.minDays', label: 'Minimum days per course', value: 18, unit: 'days', tier: 'provider', source: 'Easy2Pass: open-book finals after each 18 days', url: E2P, verifiedOn: CHECKED, note: 'Easy2Pass: “as little as 2½ weeks each course (× 3 courses) equaling 7½ weeks total.” DRE’s rule: no course in under 2½ weeks.' },
   { key: 'course.finalGap', label: 'Each next final unlocks after', value: 18, unit: 'days', tier: 'provider', source: 'Easy2Pass course instructions: finals unlock 18 days apart from enrollment (day 18, 36, 54)', url: E2P_FAQ, verifiedOn: HANDOUT, note: 'Counted from enrollment, not from your last final: once 54 days have passed, all three finals are open. Principles first; your Easy2Pass account shows each activation date.' },
   { key: 'course.finalHours', label: 'Course final (time limit)', value: 2.5, unit: 'hours', tier: 'provider', source: 'Easy2Pass course instructions: each final is timed, 2½ hours, no pausing', url: E2P, verifiedOn: HANDOUT },

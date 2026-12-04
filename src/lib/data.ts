@@ -49,6 +49,14 @@ export async function load() {
   const saved = (k.facts as Record<FactKey, Fact> | undefined) ?? ({} as Record<FactKey, Fact>)
   const base = defaultFacts()
   for (const key of Object.keys(saved) as FactKey[]) if (saved[key].history?.length) base[key] = saved[key]
+  // Reading time per course changed with an update (45 h → 30 h on Dec 4, 2026): rescale the course
+  // time already logged so the chapters you've done stay done (a chapter is worth its share of the hours).
+  const was = saved['course.hours'], now = base['course.hours']
+  const rescale = was && !was.history?.length && was.value !== now.value && was.value > 0 ? now.value / was.value : 1
+  if (rescale !== 1) {
+    for (const [, l] of ls) if (l.track !== 'prep') { l.minutes = Math.round(l.minutes * rescale); put('logs', l.id, l) }
+    put('kv', 'facts', base)
+  }
   facts.set(base)
   logs.set(ls.map(([, l]) => ((l.track as string) === 'finance' ? (put('logs', l.id, { ...l, track: 'legal' }), { ...l, track: 'legal' as const }) : l)).sort((a, b) => a.at - b.at))
   plans.set(ps.map(([, p]) => {

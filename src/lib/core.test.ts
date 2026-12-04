@@ -170,9 +170,9 @@ describe('plan and variance', () => {
     expect(w[0].start).toBe('2026-11-30') // the Monday of the first week
   })
 
-  it('coursework counts at most 45 h per course', () => {
+  it('coursework counts at most the reading time per course (30 h)', () => {
     const s = state([log(T, 3000, 'principles'), log(T, 100, 'practice'), log(T, 500, 'prep')])
-    expect(courseworkMin(s)).toBe(2800)
+    expect(courseworkMin(s)).toBe(1900)
   })
 })
 

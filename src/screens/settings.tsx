@@ -1,7 +1,7 @@
 // Settings: study time (with a live preview of how your dates move), AI key, backup, version.
 // Each of these is changed here and nowhere else.
 import { useEffect, useState } from 'preact/hooks'
-import { settings, setSettings, logs, plans, state as getState } from '../lib/data'
+import { facts, settings, setSettings, logs, plans, state as getState } from '../lib/data'
 import { diffDays, fmtDay, fmtShift, fmtShort, hrs, WEEKDAYS, type Day } from '../lib/days'
 import { projectState } from '../lib/plan'
 import { whySetBy } from '../lib/schedule'
@@ -69,7 +69,7 @@ function StudyTime() {
           </div>
           {day != null && <div class="between" style={{ paddingTop: '8px' }}><b>{WEEKDAYS[day]}</b><Stepper label={`${WEEKDAYS[day]} hours`} value={d.week[day] / 60} max={12} step={0.5} fmt={(v) => `${v} h`} onChange={(v) => setDays([day], v)} /></div>}
         </div>
-        <div class="setrow"><span class="grow"><b>Exam prep</b><br /><span class="muted">After the 135 course hours</span></span><Stepper label="exam prep hours" value={d.prepHours} max={120} step={2} fmt={(v) => `${v} h`} onChange={(v) => set({ prepHours: v })} /></div>
+        <div class="setrow"><span class="grow"><b>Exam prep</b><br /><span class="muted">After the {facts.use()['course.hours'].value * 3} h of course reading</span></span><Stepper label="exam prep hours" value={d.prepHours} max={120} step={2} fmt={(v) => `${v} h`} onChange={(v) => set({ prepHours: v })} /></div>
         <div class="setrow" style={{ flexWrap: 'wrap' }}>
           <span class="grow"><b>Days off</b><br /><span class="muted">Trips, family days</span></span>
           <input class="field" style={{ width: '44%' }} type="date" min={today} value={off} aria-label="Day off" onInput={(e) => setOff(((e.target as HTMLInputElement).value || today) as Day)} />
