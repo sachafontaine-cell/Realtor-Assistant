@@ -547,12 +547,9 @@ function tidyHeadings(out: (Block | null)[], blocks: Block[]): (Block | null)[] 
   return out
 }
 
-/** Do the picks fit this book (at least half of them found)? A different edition falls back to the rules. */
-export const picksMatch = (blocks: Block[], picks: Set<string>) => picks.size > 0 && units(blocks).filter((u) => picks.has(u.id)).length >= picks.size / 2
-
 export function skimView(blocks: Block[], picks?: Set<string>): (Block | null)[] {
-  // Hand-picked when the picks match this book; otherwise the rules below.
-  if (picks && picksMatch(blocks, picks)) return pickedView(blocks, picks)
+  // Hand-picked when the picks match this book (at least half of them found); otherwise the rules below.
+  if (picks?.size && units(blocks).filter((u) => picks.has(u.id)).length >= picks.size / 2) return pickedView(blocks, picks)
   const out: (Block | null)[] = blocks.map(() => null)
   let summary = false, preview = false
   for (let i = 0; i < blocks.length; i++) {

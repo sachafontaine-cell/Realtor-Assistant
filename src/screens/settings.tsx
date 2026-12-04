@@ -11,8 +11,6 @@ import { backupName, makeBackup, readBackup, restoreBackup } from '../lib/backup
 import { checkForUpdate, updateNow } from '../lib/update'
 import { go, route } from '../lib/nav'
 import { Fleur, Icon, Seg, Spinner, Stepper } from '../ui'
-import { openListen } from './listen'
-import { episodes } from '../lib/audio'
 
 const AI_STUDIO = 'https://aistudio.google.com/apikey'
 const CONSOLE = 'https://console.anthropic.com/settings/keys'
@@ -203,17 +201,6 @@ function BackupSection() {
     } catch { setMsg('That file can’t be read.') }
   }
   return (
-    <>
-    <section class="section" id="audio" aria-label="Audio">
-      <span class="label">Audio</span>
-      <div class="setgroup">
-        <button class="setrow press" onClick={() => openListen()}>
-          <span class="grow"><b>Audio files</b><br /><span class="muted small">{episodes.use().length ? `${episodes.get().length} on this phone · plays with the screen locked` : 'Optional: add the MP3s from your Drive for screen-off listening'}</span></span><Icon.chev />
-        </button>
-      </div>
-      <p class="setnote">Without files, Listen reads each chapter aloud with your phone’s own voice (keep the app open).</p>
-    </section>
-
     <section class="section" id="backup" aria-label="Backup">
       <span class="label">Backup</span>
       <div class="setgroup">
@@ -225,7 +212,6 @@ function BackupSection() {
       </div>
       <p class="setnote">{msg || 'Everything lives on this phone only. Export a backup now and then (and before changing phones). The API key is never in a backup.'}</p>
     </section>
-    </>
   )
 }
 
