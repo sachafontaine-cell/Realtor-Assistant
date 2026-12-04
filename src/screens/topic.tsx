@@ -28,7 +28,7 @@ export function TopicSheet({ id }: { id: string }) {
         {w?.status === 'retired' && <span class="chip ok"><Icon.check />Cleared</span>}
       </div>
       <ul class="facts">{bullets(t.note).map((b) => <li>{b}</li>)}</ul>
-      {t.since && <p class="newer" role="note"><b>Newer than your textbook.</b> {t.since}</p>}
+      {t.since && <p class="newer" role="note"><b>Newer than the in-app (2019) text.</b> {t.since}</p>}
       {t.book ? (() => { const o = OUTLINES[t.book[0]]!; const [title, pg] = o.chapters[t.book[1] - 1]; const [cid, ch] = t.book!; return <button class="btn btn-quiet btn-sm press bookref" onClick={() => openReader(cid, ch)}><Icon.book /><span class="grow">Read it: {o.book}, ch. {ch}: {title} <span class="muted">(p. {pg})</span></span></button> })()
         : <p class="muted small">Not covered in your three textbooks: these notes are your source.</p>}
       {!inSession && <button class="btn btn-primary press" onClick={() => { startPractice(id); go('session') }}>Practice 5 questions</button>}

@@ -46,7 +46,7 @@ export const OUTLINES: Partial<Record<CourseId, Outline>> = {
     ["Structural pest control reports and repairs", 145],
     ["Due diligence obligations", 151],
     ["Listings as employment", 157],
-    ["Operating under a buyer's listing", 169],
+    ["Buyer representation", 169],
     ["Finders: a nonlicensee referral service", 177],
     ["The purchase agreement", 185],
     ["Agency confirmation provision", 193],

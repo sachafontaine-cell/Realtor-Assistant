@@ -176,7 +176,7 @@ export function Reader() {
                 <div class="stack" style={{ gap: '4px' }}>
                   <b>{t.name}</b>
                   <ul>{bullets(t.note).map((x) => <li>{x}</li>)}</ul>
-                  {t.since && <p class="newer" role="note"><b>Newer than your textbook.</b> {t.since}</p>}
+                  {t.since && <p class="newer" role="note"><b>Newer than the in-app (2019) text.</b> {t.since}</p>}
                 </div>
               ))}
             </section>
