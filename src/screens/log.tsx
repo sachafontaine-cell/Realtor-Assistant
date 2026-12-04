@@ -46,11 +46,35 @@ export function BookRow({ id, save = true }: { id: CourseId; save?: boolean }) {
   )
 }
 
+/** The Read step's card for one course: today's target, where you are, Read (in the app), and the chapter tick. */
+export function ReadCard({ id, target }: { id: CourseId; target?: string }) {
+  const c = courses.use()[id]
+  const done = chaptersDone(logs.use(), c, facts.use()['course.hours'].value * 60)
+  const n = chapterCount(c)
+  const name = COURSES.find((x) => x.id === id)!.short
+  const spot = bookSpot(c, done)
+  return (
+    <section class="card card-pad stack readcard" aria-label={`${name} reading`}>
+      <div class="between"><b>{name}</b><span class="muted small num">{done}/{n} chapters</span></div>
+      {target && <span>{target}</span>}
+      <span class="muted small">{done < n ? `Next: ${chapterLabel(c, done + 1)}` : 'All chapters done'}</span>
+      {spot && <button class="btn btn-secondary press" aria-label={`Read the ${name} textbook from page ${spot.page}`} onClick={() => openReader(id, spot.ch)}><Icon.book />{spot.why === 'your bookmark' ? 'Continue reading' : 'Read'} · p. {spot.page}</button>}
+      <div class="between">
+        {done < n ? <button class="link press" aria-label={`Mark ${name} chapter ${done + 1} done`} onClick={() => setChaptersDone(id, done + 1)}><Icon.check />Finished ch. {done + 1}</button> : <span />}
+        <span class="row">
+          {done > 0 && <button class="link small press" aria-label={`Undo ${name} chapter ${done}`} onClick={() => setChaptersDone(id, done - 1)}>Undo</button>}
+          {spot && <a class="link small" href={spot.url} target="_blank" rel="noopener" aria-label={`Open the ${name} PDF at page ${spot.page}`}>PDF</a>}
+        </span>
+      </div>
+    </section>
+  )
+}
+
 export function ChapterSheet() {
   return (
     <Sheet title="Chapters done">
       <div class="setgroup">{COURSES.map((c) => <><ChapterRow id={c.id} /><BookRow id={c.id} /></>)}</div>
-      <p class="setnote">Tick a chapter when you finish it in the textbook or Easy2Pass. Each one counts as its share of the course’s 45 hours.</p>
+      <p class="setnote">Tick a chapter when you finish it (the reader’s “Done with chapter” does it too). Each counts as its share of the course’s reading time.</p>
       <button class="btn btn-quiet press" onClick={close}>Done</button>
     </Sheet>
   )

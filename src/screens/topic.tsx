@@ -7,6 +7,7 @@ import { go, route } from '../lib/nav'
 import { startPractice } from '../lib/session'
 import { Icon, Sheet } from '../ui'
 import { OUTLINES } from '../lib/outlines'
+import { openReader } from './reader'
 
 /** A topic note as short bullet points. */
 export const bullets = (note: string) => note.split(/(?<=[.;])\s+(?=[A-Z0-9“"(])/).map((x) => x.trim()).filter(Boolean)
@@ -28,7 +29,7 @@ export function TopicSheet({ id }: { id: string }) {
       </div>
       <ul class="facts">{bullets(t.note).map((b) => <li>{b}</li>)}</ul>
       {t.since && <p class="newer" role="note"><b>Newer than your textbook.</b> {t.since}</p>}
-      {t.book ? (() => { const o = OUTLINES[t.book[0]]!; const [title, pg] = o.chapters[t.book[1] - 1]; return <p class="muted small">In your textbook: <b>{o.book}, ch. {t.book[1]}: {title}</b> (p. {pg}).</p> })()
+      {t.book ? (() => { const o = OUTLINES[t.book[0]]!; const [title, pg] = o.chapters[t.book[1] - 1]; const [cid, ch] = t.book!; return <button class="btn btn-quiet btn-sm press bookref" onClick={() => openReader(cid, ch)}><Icon.book /><span class="grow">Read it: {o.book}, ch. {ch}: {title} <span class="muted">(p. {pg})</span></span></button> })()
         : <p class="muted small">Not covered in your three textbooks: these notes are your source.</p>}
       {!inSession && <button class="btn btn-primary press" onClick={() => { startPractice(id); go('session') }}>Practice 5 questions</button>}
       <p class="setnote">Study notes written for this app from the DRE exam outline. Official text: <a href={LAW_BOOK} target="_blank" rel="noopener">DRE Real Estate Law book</a>; DRE’s Reference Book (2010) is older, so check for later changes.</p>

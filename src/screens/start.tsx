@@ -78,7 +78,7 @@ export function Start() {
         <div class="setgroup">
           <div class="setrow"><span class="grow"><b>Weekdays</b><br /><span class="muted">Monday to Friday</span></span><Stepper label="weekday hours" value={weekday} max={10} step={0.5} fmt={(v) => `${v} h`} onChange={setWeekday} /></div>
           <div class="setrow"><span class="grow"><b>Weekends</b><br /><span class="muted">Saturday and Sunday</span></span><Stepper label="weekend hours" value={weekend} max={10} step={0.5} fmt={(v) => `${v} h`} onChange={setWeekend} /></div>
-          <div class="setrow"><span class="grow"><b>Exam prep</b><br /><span class="muted">Practice exams and review after the 135 hours</span></span><Stepper label="exam prep hours" value={prep} max={120} step={2} fmt={(v) => `${v} h`} onChange={setPrep} /></div>
+          <div class="setrow"><span class="grow"><b>Exam prep</b><br /><span class="muted">Practice exams and review after the course reading</span></span><Stepper label="exam prep hours" value={prep} max={120} step={2} fmt={(v) => `${v} h`} onChange={setPrep} /></div>
         </div>
         <p class="setnote">{hrs(week.reduce((a, b) => a + b, 0))} hours a week. Change any of this later in Settings; it shows how your dates move.</p>
       </section>

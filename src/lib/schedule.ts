@@ -89,8 +89,8 @@ export function project(i: ProjInput): ProjResult {
     if (!rest) hoursDone[c.id] = i.today
   }
   let prepLeft = Math.max(0, i.prepMin - i.prepDoneMin)
-  // A final needs one sitting: the full time if any day can hold it, otherwise the longest day.
-  const finalNeed = Math.min(i.finalMin, maxCap)
+  // A final is one sitting, taken on any study day: it may run past that day's planned time.
+  const finalNeed = i.finalMin
 
   const days: DayPlan[] = []
   let studyReady = i.today
@@ -104,13 +104,13 @@ export function project(i: ProjInput): ProjResult {
     const blocks: Block[] = []
     const takeFinals = () => {
       for (const c of i.courses) {
-        if (finals[c.id] || left.get(c.id)! > 0 || d < eligible[c.id] || cap < finalNeed) continue
+        if (finals[c.id] || left.get(c.id)! > 0 || d < eligible[c.id] || cap <= 0) continue
         const ruleDay = eligible[c.id]
         const hoursDay = hoursDone[c.id] ?? i.today
         ruleBound = ruleDay > hoursDay
         slack = ruleBound ? diffDays(hoursDay, ruleDay) : 0
         blocks.push({ track: 'final', course: c.id, minutes: finalNeed })
-        cap -= finalNeed
+        cap = Math.max(0, cap - finalNeed)
         finals[c.id] = d
       }
     }

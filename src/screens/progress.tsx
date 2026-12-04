@@ -58,8 +58,8 @@ export function Progress() {
         <button class="btn btn-secondary grow press" onClick={() => { startMock(); go('session') }}><Icon.clock />Mock exam</button>
         <button class="btn btn-secondary grow press" onClick={() => go('cram')}><Icon.plan />Cram sheet</button>
       </div>
+      <p class="setnote">Mock exam: {s.state.settings.mockSize} questions, timed like the real exam.{lastMock ? ` Last: ${pct(lastMock.score)} on ${fmtShort(new Date(lastMock.at).toISOString().slice(0, 10))}.` : ''}</p>
       <button class="link press" style={{ alignSelf: 'flex-start' }} onClick={() => open({ kind: 'review' })}>Weekly review</button>
-      <p class="setnote">Mock: {s.state.settings.mockSize} questions, timed like the real exam.{lastMock ? ` Last: ${pct(lastMock.score)} on ${fmtShort(new Date(lastMock.at).toISOString().slice(0, 10))}.` : ''}</p>
 
       <section class="section" aria-label="Categories">
         <div class="between"><span class="label">By exam category</span><span class="muted small">share of exam</span></div>

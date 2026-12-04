@@ -70,7 +70,7 @@ export function Home() {
         </button>
         <button class="tile press" onClick={() => go('plan')} aria-label="Plan pace">
           <span class="tl">Pace</span>{v ? <Pace days={v.days} /> : <b>–</b>}
-          {v && Math.abs(v.minutes) >= 15 && <span class="ts">{fmtMin(v.minutes)} {v.minutes > 0 ? 'ahead' : 'behind'}</span>}
+          {v && Math.abs(v.minutes) >= 15 && <span class="ts">{fmtMin(v.minutes)} {v.minutes > 0 ? 'ahead' : 'behind'}{v.minutes < 0 && proj.ok && examShift <= 0 ? '; exam date not affected' : ''}</span>}
         </button>
         <button class="tile press" onClick={() => go('progress')} aria-label="State exam odds">
           <span class="tl">Exam odds</span>

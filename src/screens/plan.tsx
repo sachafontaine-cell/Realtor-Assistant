@@ -20,6 +20,10 @@ const ROWS: [MilestoneId, string][] = [
   ['studyReady', 'Ready to test'], ['apply', 'Application sent'], ['exam', 'State exam'], ['license', 'Licensed'],
 ]
 
+/** Milestones in the order they happen (by the newer date, else the planned one). */
+const inOrder = (a: Partial<Record<MilestoneId, Day>>, b: Partial<Record<MilestoneId, Day>>) =>
+  [...ROWS].sort(([x], [y]) => (b[x] ?? a[x] ?? '9').localeCompare(b[y] ?? a[y] ?? '9'))
+
 export type PlanTab = 'dates' | 'courses' | 'licensing'
 
 export function PlanScreen() {
@@ -45,7 +49,7 @@ export function PlanScreen() {
         <section class="card card-pad stack" aria-label="Milestones">
           <div class="between"><span class="label">{moved ? `${moved} date${moved === 1 ? '' : 's'} moved` : 'All on plan'}</span>{v && <Pace days={v.days} />}</div>
           <div class="timeline">
-            {ROWS.map(([id, label]) => {
+            {inOrder(plan.milestones, now).map(([id, label]) => {
               const a = plan.milestones[id], b = now[id]
               const d = a && b ? diffDays(a, b) : 0
               return (
@@ -198,7 +202,7 @@ function Rebase({ plan, proj, today }: { plan: PlanVersion; proj: Projection; to
       <Seg label="Reason" value={why} onChange={setWhy} options={REASONS} />
       <div class="card card-pad compare">
         <span class="h">Milestone</span><span class="h">v{plan.n}</span><span class="h">v{plan.n + 1}</span>
-        {ROWS.map(([id, label]) => {
+        {inOrder(plan.milestones, next).map(([id, label]) => {
           const a = plan.milestones[id], b = next[id]
           return <><span>{label}</span><span class="num muted">{a ? fmtShort(a) : '–'}</span><b class="num new">{b ? fmtShort(b) : '–'}</b></>
         })}

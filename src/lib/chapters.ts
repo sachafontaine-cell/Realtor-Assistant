@@ -1,5 +1,5 @@
 // Coursework is tracked in chapters, not minutes: tick a chapter and the plan counts its share
-// of the course's 45 hours. With the textbook's outline, a chapter's share follows its page
+// of the course's reading time (Plan → Rules). With the textbook's outline, a chapter's share follows its page
 // count; otherwise chapters count equally. Each day's target is the chapter to reach.
 import type { Block } from './schedule'
 import type { CourseId, CourseRec, LogRec } from './model'

@@ -67,9 +67,19 @@ describe('projection', () => {
     expect(p.license).toBe(addDays(p.exam, 14))
   })
 
-  it('never plans more than a day holds', () => {
+  it('never plans more study than a day holds; a final can run past it, on a study day', () => {
     const p = ok(project(input()))
-    for (const d of p.days) expect(d.blocks.reduce((s, b) => s + b.minutes, 0)).toBeLessThanOrEqual(capacity(d.day, { week: WEEK, daysOff: [] }))
+    for (const d of p.days) {
+      const cap = capacity(d.day, { week: WEEK, daysOff: [] })
+      expect(d.blocks.filter((b) => b.track !== 'final').reduce((s, b) => s + b.minutes, 0)).toBeLessThanOrEqual(cap)
+      if (d.blocks.some((b) => b.track === 'final')) expect(cap).toBeGreaterThan(0)
+    }
+  })
+
+  it('a final that unlocks on a short day (a 2 h Saturday) is taken that day', () => {
+    // Enrolled Dec 1 (a Tuesday): Principles unlocks Saturday Dec 19.
+    const p = ok(project(input({ finalMin: 150, courses: input().courses.map((c) => ({ ...c, doneMin: 2700 })) })))
+    expect(p.finals.principles).toBe(addDays(T, 18))
   })
 
   it('a missed day pushes the dates out; a second session pulls them in', () => {

@@ -13,7 +13,7 @@ import { nextStep as nextLicensing, steps as licensingSteps } from '../lib/admin
 import { courseworkMin } from '../lib/plan'
 import { goStep, live, nextStep, patchRec, startDaily, type Step } from '../lib/session'
 import { Icon, Pace, Spinner } from '../ui'
-import { BookRow, ChapterRow, suggestTrack } from './log'
+import { ReadCard, suggestTrack } from './log'
 import { chaptersDone, targets, targetText } from '../lib/chapters'
 import { QuizRunner } from './quiz'
 
@@ -69,17 +69,10 @@ function ReadStep() {
   const prep = blocks.some((b) => b.track === 'prep')
   return (
     <>
-      <section class="card today" aria-label="Today's reading">
-        <span class="label">Today’s reading</span>
-        {ts.length ? ts.map((t) => (
-          <div class="stack" style={{ gap: '2px' }}>
-            <b>{COURSES.find((c) => c.id === t.course)!.short}</b>
-            <span>{targetText(t, state.courses[t.course])}</span>
-          </div>
-        )) : <p>{prep ? 'Exam-prep day: the quiz and the math warm-up are today’s study.' : 'No reading planned today. Reading ahead moves your dates in.'}</p>}
-      </section>
-      <div class="setgroup">{(ts.length ? ts.map((t) => t.course) : COURSES.map((c) => c.id)).map((id) => <><ChapterRow id={id} /><BookRow id={id} /></>)}</div>
-      <p class="muted small">The book opens in the app where you left off. Finish a chapter there (or tick it here), then take the quiz.</p>
+      <span class="label">Today’s reading</span>
+      {!ts.length && <p class="muted">{prep ? 'Exam-prep day: the quiz and the math warm-up are today’s study.' : 'No reading planned today. Reading ahead moves your dates in.'}</p>}
+      {ts.length ? ts.map((t) => <ReadCard id={t.course} target={targetText(t, state.courses[t.course])} />) : !prep && COURSES.map((c) => <ReadCard id={c.id} />)}
+      <p class="muted small">Read opens the book in the app where you left off. Finish each chapter there, then take the quiz.</p>
       <button class="btn btn-primary btn-big press" onClick={() => goStep('quiz')}>Go to the quiz</button>
     </>
   )
