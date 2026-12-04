@@ -8,10 +8,11 @@ import { chapter, downloadBook, hasBook, renderPage, renderRegion, BOOK_MB } fro
 import { chaptersDone, bookSpot } from '../lib/chapters'
 import { OUTLINES } from '../lib/outlines'
 import { COURSES, type CourseId } from '../lib/model'
-import { isBookQuiz, skimView, type Block, type Run } from '../lib/reflow'
+import { isBookQuiz, picksMatch, skimView, type Block, type Run } from '../lib/reflow'
 import { SKIM_PICKS } from '../lib/picks'
 import { TOPICS } from '../lib/content'
 import { bullets } from './topic'
+import { canSpeak, pauseReading, reading, setReadingRate, SPEAK_RATES, speechParts, startReading, stepReading, stopReading, toggleReading } from '../lib/speech'
 import { go, isOpen, open, overlays, route, type Route } from '../lib/nav'
 import { Icon, Seg, Sheet, Spinner } from '../ui'
 
@@ -22,6 +23,9 @@ const loadMode = (): 'skim' | 'full' => { try { return localStorage.getItem(MODE
 const loadFont = () => { try { const n = Number(localStorage.getItem(FONT_KEY)); return SIZES.includes(n) ? n : 19 } catch { return 19 } }
 
 let from: Route | undefined
+let autoListen = false
+/** Opens a chapter and starts reading it aloud (when there's no audio file for it). */
+export function openReaderListening(id: CourseId, ch: number) { autoListen = true; openReader(id, ch) }
 /** Opens a chapter in the reader; its Back returns to the screen it was opened from. */
 export function openReader(id: CourseId, ch: number) {
   from = route.get()
@@ -111,6 +115,23 @@ export function Reader() {
   const picks = SKIM_PICKS[`${id}.${ch}`]
   // The app's exam notes for the topics this chapter covers (written from DRE's exam outline).
   const notes = TOPICS.filter((t) => t.book?.[0] === id && t.book[1] === ch && !t.id.startsWith('math.'))
+  // Reading aloud on the phone: the skim (or the full text) and then the exam notes.
+  const rd = reading.use()
+  const key = `${id}.${ch}`
+  const mine = rd.key === key
+  const listen = () => {
+    if (mine) { toggleReading(); return }
+    const view = mode === 'skim' ? skimView(blocks, picks) : blocks
+    startReading(key, o.chapters[ch - 1][0], speechParts(view, notes, ch, o.chapters[ch - 1][0]))
+  }
+  useEffect(() => { if (stage === 'ready' && autoListen && canSpeak()) { autoListen = false; listen() } }, [stage])
+  useEffect(() => () => { if (reading.get().key === key) stopReading() }, [key])
+  // Follow the reading: bring the block being read into view.
+  useEffect(() => {
+    if (!mine || !rd.playing || rd.block == null) return
+    const el = scroller.current?.querySelector<HTMLElement>(`[data-i="${rd.block}"]`)
+    if (el && scroller.current) scroller.current.scrollTo({ top: el.offsetTop - 80, behavior: 'smooth' })
+  }, [rd.block, mine, rd.playing])
 
   return (
     <div class="reader-wrap">
@@ -120,6 +141,7 @@ export function Reader() {
           <span class="muted small">{name} · Ch. {ch} of {n}</span>
           <b>{o.chapters[ch - 1][0]}</b>
         </button>
+        {canSpeak() && stage === 'ready' && <button class={`iconbtn press${mine && rd.playing ? ' on' : ''}`} aria-label={mine && rd.playing ? 'Pause reading aloud' : 'Read aloud'} onClick={listen}>{mine && rd.playing ? <Icon.pause /> : <Icon.headphones />}</button>}
         <button class="iconbtn press" aria-label="Text size" onClick={fontStep}><span class="aa">Aa</span></button>
       </header>
 
@@ -129,7 +151,7 @@ export function Reader() {
           <h1 class="reader-h1">{o.chapters[ch - 1][0]}</h1>
           {stage === 'ready' && <>
             <Seg label="Reading mode" value={mode} onChange={setMode} options={[['skim', 'Skim'], ['full', 'Full text']]} />
-            <p class="muted small">{mode === 'full' ? 'Every paragraph. Skim covers what the exams ask; use Full text when a topic keeps tripping you up.' : picks ? 'Skim: hand-picked for the DRE state exam, in the book’s own words, plus the exam notes at the end.' : 'Skim: key terms, definitions, rules, numbers and deadlines, and the chapter summary, in the book’s own words.'}</p>
+            <p class="muted small">{mode === 'full' ? 'Every paragraph. Skim covers what the exams ask; use Full text when a topic keeps tripping you up.' : picks && picksMatch(blocks, picks) ? 'Skim: hand-picked for the DRE state exam, in the book’s own words, plus the exam notes at the end.' : 'Skim: key terms, definitions, rules, numbers and deadlines, and the chapter summary, in the book’s own words.'}</p>
           </>}
 
           {stage === 'check' && <p class="muted"><Spinner /> Opening…</p>}
@@ -182,6 +204,16 @@ export function Reader() {
         </article>
       </div>
 
+      {mine && (
+        <div class="speakbar" role="region" aria-label="Reading aloud">
+          <button class="iconbtn press" aria-label="Previous sentence" onClick={() => stepReading(-1)}><span class="ctl">⏮</span></button>
+          <button class="playbtn small press" aria-label={rd.playing ? 'Pause' : 'Play'} onClick={toggleReading}>{rd.playing ? <Icon.pause /> : <Icon.play />}</button>
+          <button class="iconbtn press" aria-label="Next sentence" onClick={() => stepReading(1)}><span class="ctl">⏭</span></button>
+          <button class="speed press" aria-label="Reading speed" onClick={() => setReadingRate(SPEAK_RATES[(SPEAK_RATES.indexOf(rd.rate) + 1) % SPEAK_RATES.length])}>{rd.rate}×</button>
+          <span class="grow muted small num">{rd.i + 1}/{rd.n}</span>
+          <button class="iconbtn press" aria-label="Stop reading aloud" onClick={() => { pauseReading(); stopReading() }}><Icon.x /></button>
+        </div>
+      )}
       {isOpen('toc') && <TocSheet id={id} ch={ch} done={done} onPick={(k) => { history.back(); setTimeout(() => toChapter(k), 0) }} />}
       {isOpen('page') && <PageSheet id={id} page={Number(isOpen('page')!.arg)} />}
     </div>

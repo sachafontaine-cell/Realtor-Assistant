@@ -214,8 +214,9 @@ await test('textbook: download once, read as phone text, see a page as printed, 
 await test('audio guide: add episodes once, play, change speed, keep playing on other screens', async () => {
   const p = await page()
   await onboard(p)
-  // Before any episode is added, Listen opens the guide with the one-time steps.
-  await p.getByRole('button', { name: 'Open the audio guide' }).first().click()
+  // The MP3 guide is optional now: Settings → Audio files.
+  await p.getByRole('button', { name: 'Settings', exact: true }).click()
+  await p.getByRole('button', { name: /Audio files/ }).click()
   await p.getByRole('heading', { name: 'Audio guide' }).waitFor()
   expect((await text(p)).includes('Add your episodes (one time)'), 'first-time steps')
   await p.getByLabel('Episode files').setInputFiles(['tests/e2e/audio/Principles 01 of 10 - Ch 1-8 - Real estate licensing and endorsement.mp3', 'tests/e2e/audio/Principles 02 of 10 - Ch 9-18 - The Housing Financial Discrimination Act of 1977.mp3'])
@@ -230,8 +231,30 @@ await test('audio guide: add episodes once, play, change speed, keep playing on 
   // Leave the guide: the mini player keeps it going, and Home offers this chapter's episode.
   await p.getByRole('button', { name: 'Back', exact: true }).click()
   await p.getByRole('region', { name: 'Audio player' }).waitFor()
-  expect(await p.getByRole('button', { name: 'Listen to episode 1 (chapters 1–8)' }).count() > 0, 'home links the episode for today’s chapters')
+  await p.getByRole('button', { name: 'Home', exact: true }).click()
+  await p.getByRole('region', { name: 'Audio player' }).waitFor()
   await shot(p, '23-miniplayer')
+  noErrors(p)
+})
+
+await test('listen without files: the phone reads the chapter aloud, skim then exam notes', async () => {
+  const p = await page()
+  // A stand-in for the phone's voice: records what it's asked to say and finishes each line at once.
+  await p.addInitScript(() => {
+    window.__spoken = []
+    const synth = { speaking: false, getVoices: () => [], cancel() {}, speak(u) { window.__spoken.push(u.text); setTimeout(() => u.onend && u.onend(), 5) } }
+    Object.defineProperty(window, 'speechSynthesis', { value: synth })
+  })
+  await onboard(p)
+  await p.getByRole('button', { name: 'Listen to chapter 1' }).first().click()
+  await p.getByRole('button', { name: 'Download the book' }).click()
+  await p.getByRole('region', { name: 'Reading aloud' }).waitFor()
+  await p.waitForFunction(() => window.__spoken.some((t) => t.startsWith('End of chapter 1')))
+  const said = await p.evaluate(() => window.__spoken)
+  expect(said[0] === 'Chapter 1. Real estate licensing and endorsement.', 'starts with the chapter: ' + said[0])
+  expect(said.some((t) => t.includes('Getting licensed')), 'reads the skim')
+  expect(said.some((t) => t.startsWith('On the state exam')), 'then the exam notes')
+  await shot(p, '24-read-aloud')
   noErrors(p)
 })
 

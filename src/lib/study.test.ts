@@ -7,6 +7,7 @@ import { CATEGORIES, TOPICS, topic } from './content'
 import type { Attempt } from './model'
 import { parseQuestion } from './questions'
 import { parseName } from './audio'
+import { speakable, speechParts } from './speech'
 import { OUTLINES } from './outlines'
 import { addDays } from './days'
 
@@ -184,5 +185,18 @@ describe('audio guide', () => {
   it('reads episode number, chapters and title from the file name', () => {
     expect(parseName('Principles 03 of 10 - Ch 19-26 - Prior occupant’s use, affliction and death.mp3')).toEqual({ n: 3, of: 10, from: 19, to: 26, title: 'Prior occupant’s use, affliction and death' })
     expect(parseName('my episode 7.mp3')).toMatchObject({ n: 7, title: 'my episode 7' })
+  })
+})
+
+describe('reading aloud on the phone', () => {
+  it('speaks acronyms, amounts and cross-references sensibly', () => {
+    expect(speakable('The DRE fines $20,000 [See RPI Form 102] under §10176.')).toBe('The D R E fines 20,000 dollars under section 10176.')
+    expect(speakable('Remember OLD CAR.')).toBe('Remember OLD CAR.')
+  })
+  it('reads the chapter title, the shown blocks, then the exam notes', () => {
+    const parts = speechParts([{ k: 'page', page: 1 }, { k: 'h', text: 'Licensing' }, null, { k: 'p', runs: [['A license lasts four years.', 0]] }, { k: 'def', term: 'agent', runs: [['One who acts for another.', 0]] }],
+      [{ id: 'x', cat: 'practice', name: 'Licensing', note: 'Renewal needs 45 hours.', since: 'Newer rule.' } as never], 1, 'Licensing')
+    expect(parts.map((p) => p.text)).toEqual(['Chapter 1. Licensing.', 'Licensing.', 'A license lasts four years.', 'Agent: One who acts for another.', 'On the state exam: the app’s notes for this chapter.', 'Licensing. Renewal needs 45 hours.', 'Heads up: newer than your textbook. Newer rule.', 'End of chapter 1.'])
+    expect(parts[2].i).toBe(3)
   })
 })
