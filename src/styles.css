@@ -392,3 +392,6 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .reader .printed .alt { white-space: pre-wrap; font-size: 13px; }
 .reader li.lvl1 { margin-left: 1.2em; list-style-type: circle; }
 .reader li.lvl2 { margin-left: 2.4em; list-style-type: square; }
+.reader .examnotes { margin-top: 2em; padding: 14px 16px; border-radius: 14px; background: var(--tile); font-family: var(--sans); font-size: 0.82em; line-height: 1.5; }
+.reader .examnotes h2 { margin-top: 0; font-size: 1.3em; }
+.reader .examnotes b { background: none; }

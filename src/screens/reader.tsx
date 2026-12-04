@@ -9,6 +9,9 @@ import { chaptersDone, bookSpot } from '../lib/chapters'
 import { OUTLINES } from '../lib/outlines'
 import { COURSES, type CourseId } from '../lib/model'
 import { isBookQuiz, skimView, type Block, type Run } from '../lib/reflow'
+import { SKIM_PICKS } from '../lib/picks'
+import { TOPICS } from '../lib/content'
+import { bullets } from './topic'
 import { go, isOpen, open, overlays, route, type Route } from '../lib/nav'
 import { Icon, Seg, Sheet, Spinner } from '../ui'
 
@@ -105,6 +108,9 @@ export function Reader() {
   const toChapter = (k: number) => { const st = history.state; go('read', `${id}.${k}`, true); history.replaceState(st, '') }
   const finish = () => { setChaptersDone(id, Math.max(done, ch)); setReadSpot(id, undefined, undefined); setJustDone(true) }
   const spot = bookSpot(c, done)
+  const picks = SKIM_PICKS[`${id}.${ch}`]
+  // The app's exam notes for the topics this chapter covers (written from DRE's exam outline).
+  const notes = TOPICS.filter((t) => t.book?.[0] === id && t.book[1] === ch && !t.id.startsWith('math.'))
 
   return (
     <div class="reader-wrap">
@@ -123,7 +129,7 @@ export function Reader() {
           <h1 class="reader-h1">{o.chapters[ch - 1][0]}</h1>
           {stage === 'ready' && <>
             <Seg label="Reading mode" value={mode} onChange={setMode} options={[['skim', 'Skim'], ['full', 'Full text']]} />
-            <p class="muted small">{mode === 'skim' ? 'Skim: headings, key terms, definitions and the chapter summary. Enough for the open-book final (60% to pass, 2 tries).' : 'Every paragraph. Skim is enough for the final; use Full text when a topic keeps tripping you up.'}</p>
+            <p class="muted small">{mode === 'full' ? 'Every paragraph. Skim covers what the exams ask; use Full text when a topic keeps tripping you up.' : picks ? 'Skim: hand-picked for the DRE state exam, in the book’s own words, plus the exam notes at the end.' : 'Skim: key terms, definitions, rules, numbers and deadlines, and the chapter summary, in the book’s own words.'}</p>
           </>}
 
           {stage === 'check' && <p class="muted"><Spinner /> Opening…</p>}
@@ -150,7 +156,19 @@ export function Reader() {
               <a class="link small" href={`${o.url}#page=${o.chapters[ch - 1][1] + o.offset}`} target="_blank" rel="noopener">Open the PDF instead</a>
             </div>
           )}
-          {stage === 'ready' && <Blocks id={id} view={mode === 'skim' ? skimView(blocks) : blocks} onPage={(p) => open({ kind: 'page', arg: String(p) })} />}
+          {stage === 'ready' && <Blocks id={id} view={mode === 'skim' ? skimView(blocks, picks) : blocks} onPage={(p) => open({ kind: 'page', arg: String(p) })} />}
+          {stage === 'ready' && mode === 'skim' && notes.length > 0 && (
+            <section class="examnotes" aria-label="On the state exam">
+              <h2>On the state exam</h2>
+              {notes.map((t) => (
+                <div class="stack" style={{ gap: '4px' }}>
+                  <b>{t.name}</b>
+                  <ul>{bullets(t.note).map((x) => <li>{x}</li>)}</ul>
+                  {t.since && <p class="newer" role="note"><b>Newer than your textbook.</b> {t.since}</p>}
+                </div>
+              ))}
+            </section>
+          )}
 
           {stage === 'ready' && (
             <footer class="reader-end stack">
@@ -190,6 +208,7 @@ function Blocks({ id, view, onPage }: { id: CourseId; view: (Block | null)[]; on
       while (i < view.length && view[i]?.k === 'li') { items.push({ b: view[i] as Block & { k: 'li' }, i }); i++ }
       i--
       const Tag = items[0].b.num ? 'ol' : 'ul'
+      if (items[0].b.cont) out.push(<h2>{items[0].b.cont}</h2>)
       out.push(<Tag class={items[0].b.num ? 'numbered' : undefined}>{items.map((x) => <li data-i={x.i} class={x.b.lvl ? `lvl${x.b.lvl}` : undefined}>{runs(x.b.runs)}</li>)}</Tag>)
       continue
     }
@@ -198,7 +217,7 @@ function Blocks({ id, view, onPage }: { id: CourseId; view: (Block | null)[]; on
     } else if (b.k === 'img') out.push(<Printed id={id} b={b} i={i} onOpen={() => onPage(b.page)} />)
     else if (b.k === 'h') out.push(<h2 data-i={i}>{b.text}</h2>)
     else if (b.k === 'p' && isBookQuiz(b)) out.push(<p class="optional" data-i={i}><span class="chip plain">Optional</span> {runs(b.runs)} Not required: skip it.</p>)
-    else if (b.k === 'p') out.push(<p data-i={i}>{runs(b.runs)}</p>)
+    else if (b.k === 'p') out.push(<>{b.cont && <h2>{b.cont}</h2>}<p data-i={i}>{runs(b.runs)}</p></>)
     else if (b.k === 'def') out.push(<aside class="def" data-i={i}><b>{b.term}</b> {runs(b.runs)}</aside>)
     else if (b.k === 'terms') out.push(<div class="terms" data-i={i}>{b.list.map((t) => <span>{t}</span>)}</div>)
   }

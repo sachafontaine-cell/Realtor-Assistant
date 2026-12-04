@@ -14,7 +14,7 @@ export function openListen(key?: string) {
 }
 const back = () => { const f = from; from = undefined; go(f?.name ?? 'home', f?.section, true) }
 
-const label = (e: Episode) => `${e.n ? String(e.n).padStart(2, '0') : ''}${e.from ? ` · Ch ${e.from}–${e.to}` : ''}`
+const label = (e: Episode) => (e.from && e.from === e.to ? `Chapter ${e.from} · exam focus` : `${e.n ? String(e.n).padStart(2, '0') : ''}${e.from ? ` · Ch ${e.from}–${e.to}` : ''}`)
 
 export function Listen() {
   const list = episodes.use()

@@ -77,8 +77,8 @@ export async function removeEpisode(key: string) {
   write(LIST_KEY, next)
 }
 
-/** The episode that covers a chapter of the course (Principles). */
-export const episodeFor = (ch: number) => episodes.get().find((e) => e.from != null && e.to != null && ch >= e.from && ch <= e.to)
+/** The episode that covers a chapter of the course (Principles): a single-chapter episode first. */
+export const episodeFor = (ch: number) => episodes.get().filter((e) => e.from != null && e.to != null && ch >= e.from && ch <= e.to).sort((a, b) => (a.to! - a.from!) - (b.to! - b.from!))[0]
 
 let el: HTMLAudioElement | undefined
 let url: string | undefined

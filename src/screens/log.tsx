@@ -77,7 +77,7 @@ export function ReadCard({ id, target }: { id: CourseId; target?: string }) {
 export function ListenButton({ ch, big }: { ch: number; big?: boolean }) {
   episodes.use()
   const ep = episodeFor(ch)
-  return <button class={`btn ${big ? 'btn-secondary' : 'btn-quiet btn-sm'} press`} aria-label={ep ? `Listen to episode ${ep.n} (chapters ${ep.from}–${ep.to})` : 'Open the audio guide'} onClick={() => openListen(ep?.key)}><Icon.headphones />{ep ? `Listen · ep ${ep.n}` : 'Listen'}</button>
+  return <button class={`btn ${big ? 'btn-secondary' : 'btn-quiet btn-sm'} press`} aria-label={ep ? `Listen to episode ${ep.n} (chapters ${ep.from}–${ep.to})` : 'Open the audio guide'} onClick={() => openListen(ep?.key)}><Icon.headphones />{ep ? (ep.from === ep.to ? `Listen · ch ${ep.from}` : `Listen · ep ${ep.n}`) : 'Listen'}</button>
 }
 
 export function ChapterSheet() {

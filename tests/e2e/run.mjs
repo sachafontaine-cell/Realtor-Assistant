@@ -165,7 +165,7 @@ await test('textbook: download once, read as phone text, see a page as printed, 
   await p.getByRole('heading', { name: 'Getting licensed' }).waitFor()
   // Skim is the default; a list whose items carry a rule ("required") stays whole, with its lead-in.
   expect(await p.getByRole('button', { name: 'Skim', exact: true }).getAttribute('aria-pressed') === 'true', 'skim by default')
-  expect(await p.locator('.reader ul li').count() === 3, 'skim keeps the whole list of requirements')
+  expect(await p.locator('.reader > ul > li').count() === 3, 'skim keeps the whole list of requirements')
   expect((await text(p)).includes('Before applying, an applicant gathers:'), 'with its lead-in')
   await p.getByRole('button', { name: 'Full text' }).click()
   const t = await text(p)
@@ -173,7 +173,7 @@ await test('textbook: download once, read as phone text, see a page as printed, 
   expect(!/made-up footnote|Real Estate Principles, Second Edition|Front matter/i.test(t), 'running heads, footnotes and other pages are left out')
   expect(await p.locator('.reader p b', { hasText: 'licensee' }).count() === 1, 'key term in bold')
   expect((await p.locator('.reader .def').innerText()).includes('A person who holds a real estate license'), 'margin definition')
-  expect(await p.locator('.reader ul li').count() === 3, 'three bullets')
+  expect(await p.locator('.reader > ul > li').count() === 3, 'three bullets')
   expect(await p.locator('.reader .pg').count() === 3, 'a marker for each printed page')
   await shot(p, '20-reader')
   // Page 3 is mostly a form: its picture is right in the text; tap to zoom.

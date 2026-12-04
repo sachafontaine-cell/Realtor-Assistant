@@ -41,9 +41,11 @@ export type Run = [string, number]
 export type Block =
   /** Where a printed page starts. */
   | { k: 'page'; page: number }
-  | { k: 'h'; text: string }
-  | { k: 'p'; runs: Run[] }
-  | { k: 'li'; runs: Run[]; num?: boolean; lvl?: number }
+  /** `box`: the title of a boxed aside (fee table, statute excerpt) rather than a section heading. */
+  | { k: 'h'; text: string; box?: boolean }
+  /** `box`: set inside a boxed aside. `cont`: in a skim view, the section heading to repeat before it (after an aside). */
+  | { k: 'p'; runs: Run[]; box?: boolean; cont?: string }
+  | { k: 'li'; runs: Run[]; num?: boolean; lvl?: number; box?: boolean; cont?: string }
   | { k: 'def'; term: string; runs: Run[] }
   | { k: 'terms'; list: string[] }
   /** A table or form, shown as the printed picture of that part of the page. `box`: [x0, y0, x1, y1] in PDF points (y up). `alt`: its text, row by row. */
@@ -82,15 +84,28 @@ export function hyphenated(pages: RawPage[]): Set<string> {
 }
 const KEEP_PREFIX = new Set(['self', 'ex', 'all', 'well', 'non', 'co', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'first', 'second', 'third', 'semi', 'quasi', 'pre', 'post', 'cross', 'long', 'short', 'high', 'low', 'multi', 'off', 'on'])
 
+/** Every word in the pages (lower case), to tell a split word ("pro-fessional") from a compound ("agency-related"). */
+export function vocabulary(pages: RawPage[]): Map<string, number> {
+  const out = new Map<string, number>()
+  for (const p of pages) for (const it of p.items) for (const m of it.str.toLowerCase().matchAll(/[a-z]+/g)) out.set(m[0], (out.get(m[0]) ?? 0) + 1)
+  return out
+}
+let VOCAB = new Map<string, number>()
+
 /** Appends a line's text to a list of runs, joining words split by a line-end hyphen. */
 function append(runs: Run[], add: Run[], hy: Set<string>) {
   if (!add.length) return
   const last = runs[runs.length - 1]
   if (last) {
     const m = last[0].match(/([A-Za-z]+)-$/)
-    const n = add[0][0].match(/^([a-z]+)/)
+    const n = add[0][0].match(/^([a-z]+)(-?)/)
     if (m && n) {
-      const keep = hy.has(`${m[1]}-${n[1]}`.toLowerCase()) || KEEP_PREFIX.has(m[1].toLowerCase())
+      const a = m[1].toLowerCase(), z = n[1].toLowerCase()
+      // A compound: both halves are words found elsewhere, and the joined form isn't.
+      // (Each half must appear at least twice: the split fragments themselves appear once.)
+      const compound = a.length >= 3 && z.length >= 4 && (VOCAB.get(a) ?? 0) >= 2 && (VOCAB.get(z) ?? 0) >= 2 && !VOCAB.has(a + z)
+      // "year-" + "to-date": the next piece is itself hyphenated, so this hyphen is real too.
+      const keep = hy.has(`${a}-${z}`) || KEEP_PREFIX.has(a) || compound || n[2] === '-'
       if (!keep) last[0] = last[0].slice(0, -1)
     } else if (/\d-$/.test(last[0]) && /^\d/.test(add[0][0])) { /* "213-620-" + "2072": one number */ }
     else if (!/\s$/.test(last[0])) last[0] += ' '
@@ -175,6 +190,8 @@ function pageBlocks(p: RawPage, body: number, fam: string, hy: Set<string>, carr
     seen.add(key)
     return i.size >= 7.5 && i.size < 22 && !/^\s*click to watch\s*$/i.test(i.str)
   })
+  // Stray bullet marks (left over under boxes, with no item text beside them) are dropped.
+  items = items.filter((b) => !/^\s*[•▪●◦■º°]\s*$/.test(b.str) || items.some((t) => t !== b && t.str.trim() && !/^\s*[•▪●◦■º°]\s*$/.test(t.str) && Math.abs(t.y - b.y) <= 1.5 && t.x > b.x && t.x - (b.x + b.w) < 40))
   // Running head (page number and book or chapter name) and a bare page number at the foot.
   const top = Math.max(...items.filter((i) => i.str.trim()).map((i) => i.y))
   const head = items.filter((i) => i.str.trim() && i.y >= top - 3)
@@ -239,12 +256,19 @@ function pageBlocks(p: RawPage, body: number, fam: string, hy: Set<string>, carr
 
   let open: Open | undefined
   let listBase = 0
-  let terms: { x: number; y: number; t: string }[] | undefined
+  let terms: { x: number; y: number; t: string; led?: boolean }[] | undefined
   const close = () => {
     if (terms?.length) {
       const cols = [...terms].sort((a, b) => (Math.abs(a.x - b.x) > 8 ? a.x - b.x : b.y - a.y))
       const list: string[] = []
-      for (const t of cols) if (/^\(/.test(t.t) && list.length) list[list.length - 1] += ' ' + t.t; else list.push(t.t)
+      // A term wrapped onto a second line (closer than the gap between terms) joins its first line.
+      let prev: { x: number; y: number; led?: boolean } | undefined
+      for (const t of cols) {
+        // (A term ending in "…… pg. N" is complete.)
+        const wrapped = prev && !prev.led && Math.abs(prev.x - t.x) < 8 && prev.y - t.y < body * 1.1
+        if ((/^\(/.test(t.t) || wrapped) && list.length) list[list.length - 1] += ' ' + t.t; else list.push(t.t)
+        prev = t
+      }
       main.push({ k: 'terms', list, top: Math.max(...terms.map((t) => t.y)) + body })
     }
     terms = undefined
@@ -254,7 +278,8 @@ function pageBlocks(p: RawPage, body: number, fam: string, hy: Set<string>, carr
     if (ktLine(l)) {
       if (!terms) { close(); terms = [] }
       // Two columns of terms can arrive as one line: split at each "pg. N".
-      l.text.split(/\.{4,}\s*pg\.?\s*\d+/i).map((t) => t.replace(LEADERS, '').trim()).filter(Boolean).forEach((t, k) => terms!.push({ x: l.x0 + k * 200, y: l.y, t }))
+      const led = LEADERS.test(l.text)
+      l.text.split(/\.{4,}\s*pg\.?\s*\d+/i).map((t) => t.replace(LEADERS, '').trim()).filter(Boolean).forEach((t, k) => terms!.push({ x: l.x0 + k * 200, y: l.y, t, led }))
       continue
     }
     if (terms) close()
@@ -274,7 +299,7 @@ function pageBlocks(p: RawPage, body: number, fam: string, hy: Set<string>, carr
       listBase = base
       const lvl = l.x0 > base + 30 ? 2 : l.x0 > base + 8 ? 1 : 0
       close()
-      open = { k: 'li', runs: [], x: l.x0, y: l.y, size: l.size, tx, ...(numbered ? { num: true } : {}), ...(lvl ? { lvl } : {}) }
+      open = { k: 'li', runs: [], x: l.x0, y: l.y, size: l.size, tx, ...(numbered ? { num: true } : {}), ...(lvl ? { lvl } : {}), ...(boxy(l) ? { box: true } : {}) }
       append(open.runs, runs, hy)
       main.push(Object.assign(open, { top: l.y + l.size }))
       continue
@@ -285,7 +310,7 @@ function pageBlocks(p: RawPage, body: number, fam: string, hy: Set<string>, carr
     const fits = open && (open.k === 'li' ? l.x0 > open.x + 1 && l.x0 < Math.max(open.tx ?? 0, open.x + 24) + 6 : Math.abs(l.x0 - open.x) < 4)
     if (open && near && fits) { append(open.runs, runs, hy); open.y = l.y; continue }
     close()
-    open = { k: 'p', runs: [], x: l.x0, y: l.y, size: l.size }
+    open = { k: 'p', runs: [], x: l.x0, y: l.y, size: l.size, ...(boxy(l) ? { box: true } : {}) }
     append(open.runs, runs, hy)
     main.push(Object.assign(open, { top: l.y + l.size }))
   }
@@ -328,16 +353,19 @@ export function reflow(pages: RawPage[]): Block[] {
   const body = bodySize(pages)
   const fam = bodyFamily(pages, body)
   const hy = hyphenated(pages)
+  VOCAB = vocabulary(pages)
   const out: Block[] = []
   let last: (Block & { k: 'p' | 'li' }) | undefined
+  let lastKind: Block['k'] | undefined
   const carry = { rel: null as number | null }
   for (const p of pages) {
     const { main, side } = pageBlocks(p, body, fam, hy, carry, p === pages[0])
     // A sentence carried over from the previous page joins its paragraph or bullet.
-    const first = main[0]
+    const fi = main.findIndex((m) => m.k !== 'img')
+    const first = main[fi]
     if (last && first?.k === 'p' && !ends(last.runs) && /^[a-z(“"'’,;]/.test(first.runs[0]?.[0] ?? '')) {
       append(last.runs, first.runs, hy)
-      main.shift()
+      main.splice(fi, 1)
     }
     // Margin blocks go just before the main-column block they sit beside.
     const flow: Block[] = []
@@ -345,17 +373,23 @@ export function reflow(pages: RawPage[]): Block[] {
     const sides = side.sort((a, b) => b.top - a.top)
     for (const m of main) {
       // Never split a list: a margin box beside a list item waits until the list ends.
-      const midList = m.k === 'li' && flow[flow.length - 1]?.k === 'li'
+      const midList = m.k === 'li' && (flow.length ? flow[flow.length - 1].k : lastKind) === 'li'
       // A margin heading sits level with its paragraph, give or take a few points.
       // A table's title sits in the margin anywhere along the table's height.
       const reach = m.k === 'img' ? m.box[1] : m.top - 8
-      while (!midList && si < sides.length && sides[si].top >= reach) flow.push(strip(sides[si++]))
+      // (Only definitions wait for a list to end; a margin title beside a list belongs where it is.)
+      while (si < sides.length && sides[si].top >= reach && !(midList && sides[si].k === 'def')) {
+        const sb = strip(sides[si++])
+        // A margin title beside a box or table is that aside's title.
+        flow.push(sb.k === 'h' && (m.k === 'img' || ('box' in m && m.box)) ? { ...sb, box: true } : sb)
+      }
       flow.push(strip(m))
     }
     while (si < sides.length) flow.push(strip(sides[si++]))
     out.push({ k: 'page', page: p.page }, ...flow)
     const tail = [...flow].reverse().find((b) => b.k === 'p' || b.k === 'li' || b.k === 'h')
     last = tail && (tail.k === 'p' || tail.k === 'li') && main.length ? tail : undefined
+    lastKind = flow[flow.length - 1]?.k ?? lastKind
   }
   return out
 }
@@ -367,7 +401,7 @@ function strip<B extends Block>(b: B & { top?: number; x?: number; y?: number; s
 
 /** Plain text of a block, for search and tests. */
 export const blockText = (b: Block): string =>
-  b.k === 'page' ? `[p. ${b.page}]` : b.k === 'img' ? `[table: ${b.alt.replace(/\n/g, ' / ')}]` : b.k === 'h' ? `# ${b.text}` : b.k === 'terms' ? `Terms: ${b.list.join(' | ')}` : b.k === 'def' ? `> ${b.term}: ${b.runs.map((r) => r[0]).join('')}` : `${b.k === 'li' ? '  '.repeat(b.lvl ?? 0) + (b.num ? '' : '• ') : ''}${b.runs.map((r) => r[0]).join('')}`
+  (('cont' in b && b.cont) ? `# ${b.cont}\n` : '') + (b.k === 'page' ? `[p. ${b.page}]` : b.k === 'img' ? `[table: ${b.alt.replace(/\n/g, ' / ')}]` : b.k === 'h' ? `# ${b.text}` : b.k === 'terms' ? `Terms: ${b.list.join(' | ')}` : b.k === 'def' ? `> ${b.term}: ${b.runs.map((r) => r[0]).join('')}` : `${b.k === 'li' ? '  '.repeat(b.lvl ?? 0) + (b.num ? '' : '• ') : ''}${b.runs.map((r) => r[0]).join('')}`)
 
 /** The book's own chapter quizzes ("Quiz 1 Covering Chapters 1-3 is located on page 606."): optional, not required. */
 export const isBookQuiz = (b: Block) => b.k === 'p' && /^\s*Quiz \d+ Covering Chapters/i.test(b.runs.map((r) => r[0]).join(''))
@@ -437,7 +471,85 @@ const textOf = (b: Block) => runsOf(b).map((r) => r[0]).join('')
  * when its lead-in or any item matters (with the lead-in), so a list never loses its context.
  * Everything kept is the book's own wording. Returns each block as shown, or null when hidden.
  */
-export function skimView(blocks: Block[]): (Block | null)[] {
+/** A sentence's fingerprint: a short hash of its letters and digits (the app stores these, never the book's text). */
+export function fingerprint(text: string): string {
+  const t = text.toLowerCase().replace(/[^a-z0-9]+/g, '')
+  let h = 0x811c9dc5
+  for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0 }
+  return h.toString(36)
+}
+
+/** The units a chapter's skim is picked from: each sentence of a paragraph, each list item, each table and definition. */
+export function units(blocks: Block[]): { i: number; range?: [number, number]; text: string; id: string }[] {
+  const out: { i: number; range?: [number, number]; text: string; id: string }[] = []
+  blocks.forEach((b, i) => {
+    if (b.k === 'p') for (const [a, z] of sentences(textOf(b))) { const t = textOf(b).slice(a, z).trim(); if (t) out.push({ i, range: [a, z], text: t, id: fingerprint(t) }) }
+    else if (b.k === 'li' || b.k === 'def') { const t = b.k === 'def' ? `${b.term}: ${textOf(b)}` : textOf(b); out.push({ i, text: t, id: fingerprint(t) }) }
+    else if (b.k === 'img') out.push({ i, text: `[${b.alt.split('\n')[0]}]`, id: fingerprint(b.alt) })
+    else if (b.k === 'terms') out.push({ i, text: `Terms: ${b.list.join(', ')}`, id: fingerprint(b.list.join(' ')) })
+  })
+  // A repeated sentence (summaries restate, lists repeat items) gets its occurrence number: "abc", then "abc.2".
+  const seen = new Map<string, number>()
+  for (const u of out) { const n = (seen.get(u.id) ?? 0) + 1; seen.set(u.id, n); if (n > 1) u.id = `${u.id}.${n}` }
+  return out
+}
+
+/**
+ * Hand-picked skim: only the sentences, list items, definitions and tables whose fingerprints
+ * were chosen for the state exam (against DRE's exam outline). Headings show when something
+ * under them does.
+ */
+export function pickedView(blocks: Block[], picks: Set<string>): (Block | null)[] {
+  const out: (Block | null)[] = blocks.map((b) => (b.k === 'page' ? b : null))
+  const keep = new Map<number, [number, number][]>()
+  for (const u of units(blocks)) {
+    if (!picks.has(u.id)) continue
+    if (u.range) keep.set(u.i, [...(keep.get(u.i) ?? []), u.range]); else out[u.i] = blocks[u.i]
+  }
+  for (const [i, ranges] of keep) { const b = blocks[i] as Block & { k: 'p' }; out[i] = { ...b, runs: slice(b.runs, ranges) } }
+  for (let i = 0; i < out.length; i++) {
+    const b = out[i]
+    if (b && (b.k === 'p' || b.k === 'li')) out[i] = { ...b, runs: b.runs.map(([t, st]) => [t.replace(/\s*\[See [^\]]*\]/g, ''), st] as Run).filter(([t]) => t) }
+  }
+  return tidyHeadings(out, blocks)
+}
+
+/**
+ * Headings in a skim view: a section heading shows when something under it does; an aside's
+ * title (a fee table, a statute box) only with the aside; form captions never. Text that follows
+ * an aside gets its section's heading again, so it isn't read as part of the aside.
+ */
+function tidyHeadings(out: (Block | null)[], blocks: Block[]): (Block | null)[] {
+  let section: string | undefined
+  let inAside = false
+  for (let i = 0; i < blocks.length; i++) {
+    const h = blocks[i]
+    if (h.k === 'h') {
+      out[i] = null
+      if (/^(Form|Figure)\s+\d/i.test(h.text) || /^chapter \d+ key terms$/i.test(h.text)) continue
+      let shown = false
+      for (let j = i + 1; j < blocks.length && blocks[j].k !== 'h'; j++) {
+        const b = blocks[j]
+        if (!out[j] || b.k === 'page') continue
+        if (!h.box || b.k === 'img' || ('box' in b && b.box)) shown = true
+        break
+      }
+      if (shown) out[i] = h
+      if (h.box) inAside = true; else { section = h.text; inAside = false }
+      continue
+    }
+    const b = out[i]
+    if (inAside && b && (b.k === 'p' || b.k === 'li') && !b.box) {
+      inAside = false
+      if (section) out[i] = { ...b, cont: section }
+    }
+  }
+  return out
+}
+
+export function skimView(blocks: Block[], picks?: Set<string>): (Block | null)[] {
+  // Hand-picked when the picks match this book (at least half of them found); otherwise the rules below.
+  if (picks?.size && units(blocks).filter((u) => picks.has(u.id)).length >= picks.size / 2) return pickedView(blocks, picks)
   const out: (Block | null)[] = blocks.map(() => null)
   let summary = false, preview = false
   for (let i = 0; i < blocks.length; i++) {
@@ -478,12 +590,5 @@ export function skimView(blocks: Block[]): (Block | null)[] {
       out[i] = runs.some(([t]) => t.trim()) ? { ...b, runs } : null
     }
   }
-  // A heading with nothing shown under it is dropped too.
-  for (let i = 0; i < blocks.length; i++) {
-    if (blocks[i].k !== 'h') continue
-    let any = false
-    for (let j = i + 1; j < blocks.length && blocks[j].k !== 'h'; j++) if (out[j] && blocks[j].k !== 'page') { any = true; break }
-    if (!any) out[i] = null
-  }
-  return out
+  return tidyHeadings(out, blocks)
 }

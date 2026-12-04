@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blockText, important, isBookQuiz, reflow, skimRuns, skimView, type Block, type RawItem, type RawPage } from './reflow'
+import { blockText, fingerprint, important, isBookQuiz, reflow, skimRuns, skimView, units, type Block, type RawItem, type RawPage } from './reflow'
 
 // A made-up two-page spread laid out like the textbooks: a right-hand page (text at x=72, margin
 // at x=463) and a left-hand page (margin at x=54, text at x=168). Lines are 13 points apart,
@@ -150,5 +150,29 @@ describe('skim view', () => {
   it('spots the book’s optional chapter quizzes', () => {
     expect(isBookQuiz(B[14])).toBe(true)
     expect(isBookQuiz(B[4])).toBe(false)
+  })
+})
+
+describe('hand-picked skim', () => {
+  const B: Block[] = [
+    { k: 'page', page: 1 },
+    { k: 'h', text: 'Licensing' },
+    { k: 'p', runs: [['A license lasts four years. Brokers enjoy their work. Renewal needs 45 hours.', 0]] },
+    { k: 'h', text: 'Fees', box: true }, { k: 'img', page: 1, box: [0, 0, 1, 1], alt: 'Fee · $95' },
+    { k: 'p', runs: [['A licensee over 70 with 30 years is exempt.', 0]] },
+    { k: 'h', text: 'Unrelated' }, { k: 'p', runs: [['Nothing here matters.', 0]] },
+  ]
+  it('shows only the picked sentences, by fingerprint, and the headings above them', () => {
+    const picks = new Set([fingerprint('A license lasts four years.'), fingerprint('Renewal needs 45 hours.'), fingerprint('A licensee over 70 with 30 years is exempt.')])
+    const shown = skimView(B, picks).filter(Boolean).map((b) => blockText(b!))
+    // The aside's title hides with its table; the text after it gets its section heading back.
+    expect(shown).toEqual(['[p. 1]', '# Licensing', 'A license lasts four years. Renewal needs 45 hours.', '# Licensing\nA licensee over 70 with 30 years is exempt.'])
+  })
+  it('falls back to the rules when the picks don’t match the book', () => {
+    expect(skimView(B, new Set(['zzz', 'yyy'])).filter(Boolean).length).toBeGreaterThan(1)
+  })
+  it('numbers repeated sentences so each copy has its own fingerprint', () => {
+    const ids = units([{ k: 'li', runs: [['Agency;', 0]] }, { k: 'li', runs: [['Agency;', 0]] }]).map((u) => u.id)
+    expect(ids[1]).toBe(ids[0] + '.2')
   })
 })
