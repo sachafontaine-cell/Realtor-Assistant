@@ -31,7 +31,8 @@ export interface ProjInput {
   courseMin: number
   finalMin: number
   minDays: number
-  /** Minimum days between two course finals (some providers space them out). */
+  /** Each later final (in study order) unlocks this many days after the one before, counted from enrollment
+   *  (Easy2Pass: day 18, 36, 54). Taking a final late doesn't push the next one back. */
   finalGap: number
   prepMin: number
   prepDoneMin: number
@@ -80,8 +81,8 @@ export function project(i: ProjInput): ProjResult {
   const left = new Map<CourseId, number>()
   const hoursDone: Partial<Record<CourseId, Day>> = {}
   const finals: Partial<Record<CourseId, Day>> = {}
-  for (const c of i.courses) {
-    eligible[c.id] = addDays(c.enrolledOn, i.minDays)
+  for (const [k, c] of i.courses.entries()) {
+    eligible[c.id] = addDays(c.enrolledOn, i.minDays + i.finalGap * k)
     if (c.finalOn) { finals[c.id] = c.finalOn; left.set(c.id, 0); continue }
     const rest = Math.max(0, i.courseMin - c.doneMin)
     left.set(c.id, rest)
@@ -94,7 +95,6 @@ export function project(i: ProjInput): ProjResult {
   const days: DayPlan[] = []
   let studyReady = i.today
   const pendingFinal = () => i.courses.some((c) => !finals[c.id])
-  let lastFinal = Object.values(finals).sort().at(-1)
   const anyPending = pendingFinal()
   // Was the last final held back by a waiting rule (not by the hours)? By how many days?
   let ruleBound = false, slack = 0
@@ -105,15 +105,13 @@ export function project(i: ProjInput): ProjResult {
     const takeFinals = () => {
       for (const c of i.courses) {
         if (finals[c.id] || left.get(c.id)! > 0 || d < eligible[c.id] || cap < finalNeed) continue
-        if (lastFinal && d < addDays(lastFinal, i.finalGap)) continue
-        const ruleDay = maxDay(eligible[c.id], lastFinal && addDays(lastFinal, i.finalGap))
+        const ruleDay = eligible[c.id]
         const hoursDay = hoursDone[c.id] ?? i.today
         ruleBound = ruleDay > hoursDay
         slack = ruleBound ? diffDays(hoursDay, ruleDay) : 0
         blocks.push({ track: 'final', course: c.id, minutes: finalNeed })
         cap -= finalNeed
         finals[c.id] = d
-        lastFinal = d
       }
     }
     takeFinals()

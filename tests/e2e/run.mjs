@@ -436,7 +436,7 @@ await test('Licensing: steps follow their dependencies; a rule change moves the 
   await p.getByRole('button', { name: /Enroll in the 3 courses: to do now/ }).click()
   await p.getByRole('button', { name: 'Mark done' }).click()
   await p.getByRole('button', { name: /Pass the 3 course finals: to do now/ }).waitFor()
-  expect((await text(p)).includes('1 of 10 done'), 'progress count')
+  expect((await text(p)).includes('1 of 11 done'), 'progress count')
   // DRE takes longer than estimated: the exam moves out.
   await p.getByRole('button', { name: 'Home', exact: true }).click()
   const examBefore = await p.locator('.big-date').innerText()

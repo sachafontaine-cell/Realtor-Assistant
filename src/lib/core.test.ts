@@ -102,6 +102,13 @@ describe('projection', () => {
     expect(p.finals.legal).toBe(addDays(T, 54))
   })
 
+  it('later finals unlock from enrollment, so a late first final doesn’t push them back', () => {
+    // Principles already passed: Practice still opens on day 36 from enrollment, whatever day Principles was taken.
+    const p = ok(project(input({ finalGap: 18, courses: input().courses.map((c) => ({ ...c, doneMin: 2700, ...(c.id === 'principles' ? { finalOn: addDays(T, -1) } : {}) })) })))
+    expect(p.eligible.practice).toBe(addDays(T, 36))
+    expect(p.finals.practice).toBe(addDays(T, 36))
+  })
+
   it('a booked exam date is kept; DRE steps can be the bottleneck', () => {
     expect(ok(project(input({ admin: { examOn: '2027-03-03' } }))).exam).toBe('2027-03-03')
     expect(ok(project(input())).bottleneck).toBe('coursework')
@@ -185,11 +192,13 @@ describe('facts and licensing', () => {
     expect(nextStep(list)!.step.id).toBe('enroll')
     for (const k of Object.keys(c) as (keyof typeof c)[]) c[k].enrolledOn = T
     list = steps({}, c)
+    expect(nextStep(list)!.step.id).toBe('bias') // the Practice final needs the Fair Housing module: do it early
+    list = steps({ bias: { status: 'done', on: T } }, c)
     expect(nextStep(list)!.step.id).toBe('courses')
     expect(list.find((s) => s.step.id === 'livescan')!.ready).toBe(false) // DRE: at application time or after
     expect(list.find((s) => s.step.id === 'apply')!.ready).toBe(false)
     for (const k of Object.keys(c) as (keyof typeof c)[]) Object.assign(c[k], { final: 'passed', cert: true })
-    list = steps({}, c)
+    list = steps({ bias: { status: 'done', on: T } }, c)
     expect(nextStep(list)!.step.id).toBe('livescan')
   })
 })

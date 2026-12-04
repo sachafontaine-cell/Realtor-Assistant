@@ -1,6 +1,6 @@
 // Licensing as a dependency chain, not a checklist: each step shows what it waits on, its
 // planned date and one exact next action. Steps tied to the courses are read from the courses.
-import type { Day } from './days'
+import { addDays, type Day } from './days'
 import { COURSES, type AdminId, type AdminRec, type CourseId, type CourseRec, type Fact, type FactKey } from './model'
 import type { Projection } from './schedule'
 
@@ -22,15 +22,18 @@ export const STEPS: Step[] = [
   { id: 'enroll', title: 'Enroll in the 3 courses', deps: [], auto: true, factKeys: ['course.minDays'],
     action: 'Buy the Easy2Pass salesperson package (Principles, Practice, Legal Aspects) and start all three the same day: each course’s minimum-days clock starts at enrollment.',
     url: 'https://reschool.com', urlLabel: 'Easy2Pass' },
+  { id: 'bias', title: 'Implicit Bias & Fair Housing module', deps: ['enroll'],
+    action: 'Required before the Practice final opens: in your Easy2Pass account, open Implicit Bias and Fair Housing Game, choose ACCESS FOR ALL and finish the short videos and questions (about 15–20 minutes; retry until right). The school then activates the Practice final in 1–2 business days, so do it early.',
+    url: 'https://www.easy2pass.com/', urlLabel: 'Easy2Pass' },
   { id: 'livescan', title: 'Live Scan fingerprints', deps: ['certs'],
     action: 'The week you apply (DRE: at the time you submit the application or after): print form RE 237, take it with photo ID to a Live Scan site, pay the $49 DRE fee plus the site’s own fee, and keep your copy for the application.',
     url: 'https://www.dre.ca.gov/files/pdf/forms/re237.pdf', urlLabel: 'Form RE 237' },
   { id: 'courses', title: 'Pass the 3 course finals', deps: ['enroll'], auto: true, factKeys: ['course.hours', 'course.finalGap', 'course.finalHours'],
-    action: 'Finish each course’s hours, then take its final as soon as it opens.' },
+    action: 'Take each final as soon as it opens (Principles first; day 18, 36, 54 from enrollment). Sign in with your LEGAL name, as it must appear on the certificate. Timed 2½ hours, no pausing; 100 questions; 60% to pass; open book (use the PDF’s search). One retake if you fail.' },
   { id: 'certs', title: 'Get the 3 completion certificates', deps: ['courses'], auto: true, factKeys: ['admin.certDays'],
-    action: 'Download each certificate from Easy2Pass right after its final and save it with your license papers.' },
+    action: 'Right after passing, tap PRINT and save the certificate as a PDF (turn off headers and footers). Keep it with your license papers; you upload all three when you apply.' },
   { id: 'apply', title: 'Submit the exam + license application (RE 435)', deps: ['certs', 'livescan'],
-    action: 'Apply online in DRE eLicensing (or mail form RE 435) with the 3 certificates, your RE 237 copy and the fee.',
+    action: 'Apply online in DRE eLicensing (Apply for your exam/license) with the 3 certificates, your RE 237 copy and the fee. When it asks for a certificate number, enter the CalDRE approval number printed on each certificate.',
     url: 'https://dre.ca.gov/Examinees/ComboSales.html', urlLabel: 'DRE: combined application' },
   { id: 'authorized', title: 'DRE approves the application', deps: ['apply'], factKeys: ['admin.processingDays'],
     action: 'Watch your email and eLicensing. Once a week, compare DRE’s posted processing date with your filing date.',
@@ -57,7 +60,7 @@ export function steps(admin: Partial<Record<AdminId, AdminRec>>, courses: Record
     certs: { done: list.every((c) => c.cert), on: list.map((c) => c.certOn).filter(Boolean).sort().at(-1) },
   }
   const planned: Partial<Record<AdminId, Day | undefined>> = p ? {
-    livescan: p.apply, courses: p.coursesDone, certs: p.certs, apply: p.apply, authorized: p.authorized, booked: p.exam, exam: p.exam, license: p.license, broker: p.license,
+    bias: addDays(p.eligible.practice, -3), livescan: p.apply, courses: p.coursesDone, certs: p.certs, apply: p.apply, authorized: p.authorized, booked: p.exam, exam: p.exam, license: p.license, broker: p.license,
   } : {}
   const state = new Map<AdminId, { done: boolean; on?: Day }>()
   for (const s of STEPS) {

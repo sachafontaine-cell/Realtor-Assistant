@@ -68,7 +68,7 @@ export interface LogRec {
   how: 'chapter' | 'timer' | 'manual' | 'before'
 }
 
-export type AdminId = 'enroll' | 'livescan' | 'courses' | 'certs' | 'apply' | 'authorized' | 'booked' | 'exam' | 'license' | 'broker'
+export type AdminId = 'enroll' | 'bias' | 'livescan' | 'courses' | 'certs' | 'apply' | 'authorized' | 'booked' | 'exam' | 'license' | 'broker'
 export interface AdminRec {
   status: 'todo' | 'done'
   /** When it was done. For "booked": the exam date. */

@@ -12,13 +12,14 @@ const CSRE_TIME = 'https://reschool.com/?p=5155'
 const CHECKED: Day = '2026-12-01'
 const E2P = 'https://www.easy2pass.com/'
 const E2P_FAQ = 'https://www.easy2pass.com/frequently-asked-questions/'
+const HANDOUT: Day = '2026-12-04'
 
 type Seed = Omit<Fact, 'history'>
 const SEEDS: Seed[] = [
   { key: 'course.hours', label: 'Hours per course', value: 45, unit: 'hours', tier: 'official', source: 'DRE: salesperson education (3 courses × 45 hours)', url: DRE_COMBO, verifiedOn: CHECKED },
   { key: 'course.minDays', label: 'Minimum days per course', value: 18, unit: 'days', tier: 'provider', source: 'Easy2Pass: open-book finals after each 18 days', url: E2P, verifiedOn: CHECKED, note: 'Easy2Pass: “as little as 2½ weeks each course (× 3 courses) equaling 7½ weeks total.” DRE’s rule: no course in under 2½ weeks.' },
-  { key: 'course.finalGap', label: 'Minimum days between finals', value: 18, unit: 'days', tier: 'provider', source: 'Easy2Pass: finals after each 18 days; 7½ weeks for all three', url: E2P_FAQ, verifiedOn: CHECKED, note: 'Easy2Pass spaces the three finals 18 days apart (54 days minimum in all). If they tell you otherwise, change it here.' },
-  { key: 'course.finalHours', label: 'Course final (time to set aside)', value: 2, unit: 'hours', tier: 'estimate', source: 'Estimate: 100 open-book questions (Easy2Pass does not state a time limit)', url: E2P },
+  { key: 'course.finalGap', label: 'Each next final unlocks after', value: 18, unit: 'days', tier: 'provider', source: 'Easy2Pass course instructions: finals unlock 18 days apart from enrollment (day 18, 36, 54)', url: E2P_FAQ, verifiedOn: HANDOUT, note: 'Counted from enrollment, not from your last final: once 54 days have passed, all three finals are open. Principles first; your Easy2Pass account shows each activation date.' },
+  { key: 'course.finalHours', label: 'Course final (time limit)', value: 2.5, unit: 'hours', tier: 'provider', source: 'Easy2Pass course instructions: each final is timed, 2½ hours, no pausing', url: E2P, verifiedOn: HANDOUT },
   { key: 'exam.passPct', label: 'State exam: passing score', value: 70, unit: '%', tier: 'official', source: 'DRE: salesperson examination content', url: DRE_CONTENT, verifiedOn: CHECKED },
   { key: 'exam.questions', label: 'State exam: questions', value: 150, unit: 'questions', tier: 'official', source: 'DRE: taking the exam', url: DRE_EXAM, verifiedOn: CHECKED },
   { key: 'exam.minutes', label: 'State exam: time allowed', value: 180, unit: 'minutes', tier: 'official', source: 'DRE: taking the exam', url: DRE_EXAM, verifiedOn: CHECKED },
