@@ -24,10 +24,12 @@ export interface Settings {
   prepHours: number
   /** Book the state exam when the expected score reaches this (%), above the 70% legal pass. */
   readyTarget: number
+  /** Settings version, for one-time changes of defaults (2: booking target 78%). */
+  v?: number
   quizSize: number
   mockSize: number
 }
-export const defaultSettings = (): Settings => ({ week: [120, 210, 210, 210, 210, 210, 120], daysOff: [], prepHours: 24, readyTarget: 80, quizSize: 15, mockSize: 50 })
+export const defaultSettings = (): Settings => ({ week: [120, 210, 210, 210, 210, 210, 120], daysOff: [], prepHours: 24, readyTarget: 78, quizSize: 15, mockSize: 50, v: 2 })
 
 export interface Profile {
   onboarded: boolean

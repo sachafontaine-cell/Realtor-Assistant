@@ -99,14 +99,14 @@ export function targets(blocks: Block[], courses: Record<CourseId, CourseRec>, l
   return out
 }
 
-/** "Finish chapter 4: Conflict of interest", "Finish chapters 3–8, then start chapter 9". */
+/** "Skim chapter 4: Conflict of interest", "Skim chapters 3–8, then start chapter 9" (skimming is enough for the open-book finals). */
 export function targetText(t: Target, c: CourseRec): string {
   const whole = Math.floor(t.to + 1e-6)
   const frac = t.to - whole
   if (whole > t.done) {
-    const finish = whole - t.done > 1 ? `Finish chapters ${t.done + 1}–${whole}` : `Finish ${inline(c, whole)}`
+    const finish = whole - t.done > 1 ? `Skim chapters ${t.done + 1}–${whole}` : `Skim ${inline(c, whole)}`
     return frac >= 0.25 && whole < t.n ? `${finish}, then start chapter ${whole + 1}` : finish
   }
   const part = frac >= 0.75 ? 'most' : frac >= 0.4 ? 'about half' : 'about a third'
-  return `Read ${part} of ${inline(c, t.done + 1)}`
+  return `Skim ${part} of ${inline(c, t.done + 1)}`
 }

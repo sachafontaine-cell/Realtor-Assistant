@@ -37,7 +37,14 @@ if (typeof setInterval === 'function' && typeof document !== 'undefined') {
 export async function load() {
   const [kv, ls, ps, qs, as, ss] = await Promise.all([readAll<unknown>('kv'), readAll<LogRec>('logs'), readAll<PlanVersion>('plans'), readAll<Question>('questions'), readAll<Attempt>('attempts'), readAll<SessionRec>('sessions')])
   const k = Object.fromEntries(kv)
-  settings.set({ ...defaultSettings(), ...(k.settings as Partial<Settings> | undefined) })
+  const savedSettings = k.settings as Partial<Settings> | undefined
+  // Dec 4, 2026: the target is a comfortable pass, not a high score: book at 78% expected (was 80%).
+  if (savedSettings && (savedSettings.v ?? 1) < 2) {
+    if (savedSettings.readyTarget === 80) savedSettings.readyTarget = 78
+    savedSettings.v = 2
+    put('kv', 'settings', { ...defaultSettings(), ...savedSettings })
+  }
+  settings.set({ ...defaultSettings(), ...savedSettings })
   profile.set({ ...defaultProfile(), ...(k.profile as Partial<Profile> | undefined) })
   // The third course was Real Estate Finance until Dec 2, 2026; it is now Legal Aspects.
   const savedCourses = { ...(k.courses as Record<string, CourseRec> | undefined) }

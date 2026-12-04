@@ -115,6 +115,7 @@ function Recap() {
         {r.quiz && <div class="stat"><b class="num">{r.quiz.correct}/{r.quiz.n}</b><span>{l.kind === 'mock' ? `Score ${pct(r.quiz.correct / Math.max(1, r.quiz.n))}` : 'Quiz'}</span></div>}
         {r.math && <div class="stat"><b class="num">{r.math.correct}/{r.math.n}</b><span>Math</span></div>}
       </div>
+      {r.quiz && l.kind !== 'practice' && (() => { const sc = r.quiz.correct / Math.max(1, r.quiz.n), tgt = state.settings.readyTarget / 100; return <p class={`small ${sc >= tgt ? 'okline' : 'muted'}`}>{pct(sc)} today · target {pct(tgt)} on the state exam (70% passes). {sc >= tgt ? 'On target.' : l.kind === 'mock' ? 'Below target: keep going; the weak topics get extra review.' : 'Early quizzes cover new material; the target counts on mock exams.'}</p> })()}
       <div class="card card-pad kpis">
         <div class="kpi"><span>Coursework</span><b class="num">{Math.round((courseworkMin(state) / 60) * 10) / 10}/{need / 60} h</b></div>
         <div class="kpi"><span>State exam</span><b>{exam.l.status === 'ok' ? `${pct(exam.l.p)} likely` : `${exam.l.have}/${exam.l.need} answers`}</b>{exam.l.status === 'ok' && <span class="sub">Expected score {pct(exam.l.expected)} · confidence {exam.l.confidence}</span>}</div>

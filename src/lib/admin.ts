@@ -15,6 +15,8 @@ export interface Step {
   auto?: boolean
   /** "Booked" asks for the exam date, not the day it was done. */
   dateLabel?: string
+  /** How hard it is: "Guaranteed pass", "Optional"… shown next to the title. */
+  effort?: string
   factKeys?: FactKey[]
 }
 
@@ -22,10 +24,10 @@ export const STEPS: Step[] = [
   { id: 'enroll', title: 'Enroll in the 3 courses', deps: [], auto: true, factKeys: ['course.minDays'],
     action: 'Buy the Easy2Pass salesperson package (Principles, Practice, Legal Aspects) and start all three the same day: each course’s minimum-days clock starts at enrollment.',
     url: 'https://reschool.com', urlLabel: 'Easy2Pass' },
-  { id: 'bias', title: 'Implicit Bias & Fair Housing module', deps: ['enroll'],
-    action: 'Required before the Practice final opens: in your Easy2Pass account, open Implicit Bias and Fair Housing Game, choose ACCESS FOR ALL and finish the short videos and questions (about 15–20 minutes; retry until right). The school then activates the Practice final in 1–2 business days, so do it early.',
+  { id: 'bias', title: 'Implicit Bias & Fair Housing module', deps: ['enroll'], effort: 'Guaranteed pass · ~20 min',
+    action: 'Guaranteed pass: a wrong answer just lets you try again. Skim it: 1) Easy2Pass account → Implicit Bias and Fair Housing Game, sign in with your name. 2) Skip the Implicit Bias reading (not required). 3) Tap ACCESS FOR ALL and click through the short videos. 4) Answer each question; if wrong, pick another. Done in about 15–20 minutes. The school then opens the Practice final within 1–2 business days, so do it early.',
     url: 'https://www.easy2pass.com/', urlLabel: 'Easy2Pass' },
-  { id: 'courses', title: 'Pass the 3 course finals', deps: ['enroll'], auto: true, factKeys: ['course.hours', 'course.finalGap', 'course.finalHours'],
+  { id: 'courses', title: 'Pass the 3 course finals', deps: ['enroll'], auto: true, effort: 'Open book · 60% · 2 tries', factKeys: ['course.hours', 'course.finalGap', 'course.finalHours'],
     action: 'Take each final as soon as it opens (Principles first; day 18, 36, 54 from enrollment). Sign in with your LEGAL name, as it must appear on the certificate. Timed 2½ hours, no pausing; 100 questions; 60% to pass; open book (use the PDF’s search). One retake if you fail.' },
   { id: 'certs', title: 'Get the 3 completion certificates', deps: ['courses'], auto: true, factKeys: ['admin.certDays'],
     action: 'Right after passing, tap PRINT and save the certificate as a PDF (turn off headers and footers). Keep it with your license papers; you upload all three when you apply.' },

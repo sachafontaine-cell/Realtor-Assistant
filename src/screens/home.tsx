@@ -93,7 +93,7 @@ export function Home() {
         <button class="banner press" onClick={() => go('cram')}><Icon.plan /><span class="grow"><b>Exam in {diffDays(today, proj.exam)} days: open your cram sheet</b><br /><span class="muted small">Weak topics, numbers, formulas, memory aids.</span></span><Icon.chev /></button>
       )}
       {plan && reviewDue(lastReview, plan.startDay, today) && (
-        <button class="banner press" onClick={() => open({ kind: 'review' })}><Icon.chart /><span class="grow"><b>Weekly review is due</b><br /><span class="muted small">2 minutes: pace, catch-up, readiness.</span></span><Icon.chev /></button>
+        <button class="banner press" onClick={() => open({ kind: 'review' })}><Icon.chart /><span class="grow"><b>Weekly review is due</b><br /><span class="muted small">Optional · 2 minutes: pace, catch-up, readiness.</span></span><Icon.chev /></button>
       )}
       {next && (
         <button class="banner quiet press" onClick={() => go('plan', 'licensing')} aria-label={`Next step: ${next.step.title}`}>

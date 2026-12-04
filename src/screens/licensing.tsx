@@ -31,7 +31,7 @@ export function LicensingBody() {
           {list.map((s) => (
             <button class={`step press${s.done ? ' done' : s.ready ? ' ready' : ''}`} onClick={() => open({ kind: 'step', arg: s.step.id })} aria-label={`${s.step.title}: ${s.done ? 'done' : s.ready ? 'to do now' : 'waiting'}`}>
               <span class="mark">{s.done && <Icon.check />}</span>
-              <b class="title">{s.step.title}</b>
+              <b class="title">{s.step.title}{s.step.effort && !s.done && <> <span class="chip ok effort">{s.step.effort}</span></>}</b>
               <span class="when num">{s.done ? (s.on ? fmtShort(s.on) : 'Done') : s.ready ? 'Now' : s.planned ? fmtShort(s.planned) : ''}</span>
               {s.ready && <span class="act">{s.step.action}</span>}
             </button>

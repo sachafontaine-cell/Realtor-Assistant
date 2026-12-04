@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { blockText, reflow, type RawItem, type RawPage } from './reflow'
+import { blockText, isBookQuiz, reflow, skimKeep, skimRuns, type Block, type RawItem, type RawPage } from './reflow'
 
 // A made-up two-page spread laid out like the textbooks: a right-hand page (text at x=72, margin
 // at x=463) and a left-hand page (margin at x=54, text at x=168). Lines are 13 points apart,
@@ -75,5 +75,32 @@ describe('textbook reflow', () => {
   it('flags a page that is mostly a figure or form', () => {
     const form: RawPage = { page: 23, items: [it_('Some text on the page.', 168, 700), ...Array.from({ length: 40 }, (_, k) => it_('tiny form text line', 200, 600 - k * 4, { size: 3 }))] }
     expect(reflow([form])[0]).toEqual({ k: 'page', page: 23, fig: true })
+  })
+})
+
+describe('skim view', () => {
+  const B: Block[] = [
+    { k: 'page', page: 1 },
+    { k: 'h', text: 'Learning Objectives' }, { k: 'li', runs: [['understand agency;', 0]] },
+    { k: 'h', text: 'Introduction to agency' },
+    { k: 'p', runs: [['An ', 0], ['agent', 1], [' acts for another.', 0]] },
+    { k: 'p', runs: [['Background with no key term.', 0]] },
+    { k: 'def', term: 'agent', runs: [['One who acts for another.', 0]] },
+    { k: 'h', text: 'Chapter 2 Summary' }, { k: 'p', runs: [['Plain summary sentence.', 0]] },
+    { k: 'p', runs: [['Quiz 1 Covering Chapters 1-3 is located on page 606.', 1]] },
+  ]
+  const keep = skimKeep(B)
+  it('keeps key-term paragraphs, definitions and the whole summary; drops the rest', () => {
+    expect(B.filter((_, i) => keep[i]).map(blockText)).toEqual(['[p. 1]', '# Introduction to agency', 'An agent acts for another.', '> agent: One who acts for another.', '# Chapter 2 Summary', 'Plain summary sentence.', 'Quiz 1 Covering Chapters 1-3 is located on page 606.'])
+  })
+  it('keeps only the sentences that carry a key term', () => {
+    const r = skimRuns([['Agency and representation are synonymous. A broker uses ', 0], ['due diligence', 1], [' for the client. An open listing imposes best efforts.', 0]])
+    expect(r.map((x) => x[0]).join('')).toBe('A broker uses due diligence for the client.')
+    expect(r.find((x) => x[1] === 1)?.[0]).toBe('due diligence')
+    expect(skimRuns([['No key term here. None.', 0]])).toEqual([['No key term here. None.', 0]])
+  })
+  it('spots the book’s optional chapter quizzes', () => {
+    expect(isBookQuiz(B[9])).toBe(true)
+    expect(isBookQuiz(B[4])).toBe(false)
   })
 })

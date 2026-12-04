@@ -25,7 +25,7 @@ describe('Principles textbook outline', () => {
     expect(chaptersDone([{ id: 'x', day: '2026-12-03', at: 0, minutes: per1, track: 'principles', how: 'chapter' }], P, 2700)).toBe(1)
     const t = targets([{ track: 'principles', minutes: 210 }], { principles: P } as never, [], 2700)[0]
     expect(t.to).toBeGreaterThan(2) // 210 min covers chapter 1 (94 min) and more
-    expect(targetText(t, P)).toMatch(/^Finish chapters 1–\d+/)
+    expect(targetText(t, P)).toMatch(/^Skim chapters 1–\d+/)
   })
 })
 
@@ -57,19 +57,19 @@ describe('chapters', () => {
     const t = targets([{ track: 'legal', minutes: 210 }], { legal: C } as never, [log(180)], 2700)[0]
     expect(t.done).toBe(1)
     expect(t.to).toBeCloseTo(390 / 180)
-    expect(targetText(t, C)).toBe('Finish chapter 2: Topic 2')
-    expect(targetText({ ...t, to: 2.6 }, C)).toBe('Finish chapter 2: Topic 2, then start chapter 3')
-    expect(targetText({ ...t, to: 1.5 }, C)).toBe('Read about half of chapter 2: Topic 2')
-    expect(targetText({ ...t, done: 1, to: 3 }, C)).toBe('Finish chapters 2–3')
+    expect(targetText(t, C)).toBe('Skim chapter 2: Topic 2')
+    expect(targetText({ ...t, to: 2.6 }, C)).toBe('Skim chapter 2: Topic 2, then start chapter 3')
+    expect(targetText({ ...t, to: 1.5 }, C)).toBe('Skim about half of chapter 2: Topic 2')
+    expect(targetText({ ...t, done: 1, to: 3 }, C)).toBe('Skim chapters 2–3')
   })
   it('marking chapters done and undoing them adjusts the log', () => {
     today.set('2026-12-03')
     courses.set({ ...courses.get(), legal: C })
     logs.set([])
     setChaptersDone('legal', 3)
-    expect(chaptersDone(logs.get(), C, 1800)).toBe(3)
+    expect(chaptersDone(logs.get(), C, 1200)).toBe(3)
     setChaptersDone('legal', 1)
-    expect(chaptersDone(logs.get(), C, 1800)).toBe(1)
+    expect(chaptersDone(logs.get(), C, 1200)).toBe(1)
     setChaptersDone('legal', 0)
     expect(logs.get().reduce((s, l) => s + l.minutes, 0)).toBe(0)
   })

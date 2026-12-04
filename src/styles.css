@@ -354,3 +354,7 @@ select.field { appearance: none; -webkit-appearance: none; padding-right: 32px; 
 .readcard .btn svg { width: 18px; height: 18px; }
 .bookref { text-align: left; justify-content: flex-start; height: auto; padding: 10px 12px; gap: 8px; line-height: 1.3; }
 .bookref svg { width: 18px; height: 18px; }
+.step .effort { font-size: 11px; padding: 2px 8px; vertical-align: 2px; white-space: nowrap; }
+.reader p.optional { font-family: var(--sans); font-size: 0.8em; color: var(--muted); }
+.okline { color: var(--success); }
+.reader .seg { font-family: var(--sans); font-size: 15px; }

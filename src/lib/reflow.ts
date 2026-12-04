@@ -279,3 +279,56 @@ function strip<B extends Block>(b: B & { top?: number; x?: number; y?: number; s
 /** Plain text of a block, for search and tests. */
 export const blockText = (b: Block): string =>
   b.k === 'page' ? `[p. ${b.page}]` : b.k === 'h' ? `# ${b.text}` : b.k === 'terms' ? `Terms: ${b.list.join(' | ')}` : b.k === 'def' ? `> ${b.term}: ${b.runs.map((r) => r[0]).join('')}` : `${b.k === 'li' && !b.num ? '• ' : ''}${b.runs.map((r) => r[0]).join('')}`
+
+/** The book's own chapter quizzes ("Quiz 1 Covering Chapters 1-3 is located on page 606."): optional, not required. */
+export const isBookQuiz = (b: Block) => b.k === 'p' && /^\s*Quiz \d+ Covering Chapters/i.test(b.runs.map((r) => r[0]).join(''))
+
+/**
+ * Skim view, enough for an open-book final: headings, margin definitions, key-term lists, the
+ * paragraphs that introduce a bold key term, and the chapter summary in full. A heading with
+ * nothing kept under it is dropped too. Returns which blocks to show.
+ */
+export function skimKeep(blocks: Block[]): boolean[] {
+  let summary = false
+  const keep = blocks.map((b) => {
+    if (b.k === 'h') { summary = /summary/i.test(b.text); return true }
+    if (b.k === 'page' || b.k === 'def' || b.k === 'terms' || summary || isBookQuiz(b)) return true
+    return b.runs.some(([t, st]) => (st & 1) === 1 && t.trim().length > 2)
+  })
+  for (let i = 0; i < blocks.length; i++) {
+    if (blocks[i].k !== 'h') continue
+    let j = i + 1, any = false
+    for (; j < blocks.length && blocks[j].k !== 'h'; j++) if (keep[j] && blocks[j].k !== 'page') { any = true; break }
+    if (!any) keep[i] = false
+  }
+  return keep
+}
+
+/** Skim view of a paragraph: only the sentences that carry a bold key term (all of it if none is bold). */
+export function skimRuns(runs: Run[]): Run[] {
+  const text = runs.map((r) => r[0]).join('')
+  const bold: [number, number][] = []
+  let at = 0
+  for (const [t, st] of runs) { if ((st & 1) === 1 && t.trim().length > 2) bold.push([at, at + t.length]); at += t.length }
+  if (!bold.length) return runs
+  const cuts = [0]
+  for (const m of text.matchAll(/[.!?][”"’)]?\s+(?=[A-Z“"(])/g)) cuts.push(m.index! + m[0].length)
+  cuts.push(text.length)
+  const out: Run[] = []
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const a = cuts[i], b = cuts[i + 1]
+    if (!bold.some(([x, y]) => x < b && y > a)) continue
+    let pos = 0
+    for (const [t, st] of runs) {
+      const s0 = pos
+      pos += t.length
+      const x = Math.max(a, s0), y = Math.min(b, pos)
+      if (x >= y) continue
+      const piece = t.slice(x - s0, y - s0)
+      const last = out[out.length - 1]
+      if (last && last[1] === st) last[0] += piece; else out.push([piece, st])
+    }
+  }
+  if (out.length) out[out.length - 1][0] = out[out.length - 1][0].trimEnd()
+  return out
+}

@@ -8,12 +8,14 @@ import { chapter, downloadBook, hasBook, renderPage, BOOK_MB } from '../lib/book
 import { chaptersDone, bookSpot } from '../lib/chapters'
 import { OUTLINES } from '../lib/outlines'
 import { COURSES, type CourseId } from '../lib/model'
-import type { Block, Run } from '../lib/reflow'
+import { isBookQuiz, skimKeep, skimRuns, type Block, type Run } from '../lib/reflow'
 import { go, isOpen, open, overlays, route, type Route } from '../lib/nav'
-import { Icon, Sheet, Spinner } from '../ui'
+import { Icon, Seg, Sheet, Spinner } from '../ui'
 
 const FONT_KEY = 'ai-realtor.font'
 const SIZES = [17, 19, 21, 23]
+const MODE_KEY = 'ai-realtor.readmode'
+const loadMode = (): 'skim' | 'full' => { try { return localStorage.getItem(MODE_KEY) === 'full' ? 'full' : 'skim' } catch { return 'skim' } }
 const loadFont = () => { try { const n = Number(localStorage.getItem(FONT_KEY)); return SIZES.includes(n) ? n : 19 } catch { return 19 } }
 
 let from: Route | undefined
@@ -48,6 +50,8 @@ export function Reader() {
   const [err, setErr] = useState('')
   const [blocks, setBlocks] = useState<Block[]>([])
   const [size, setSize] = useState(loadFont)
+  const [mode, setModeState] = useState(loadMode)
+  const setMode = (m: 'skim' | 'full') => { setModeState(m); try { localStorage.setItem(MODE_KEY, m) } catch { /* fine */ } }
   const [justDone, setJustDone] = useState(false)
   const scroller = useRef<HTMLDivElement>(null)
   // Only the chapter you're up to keeps a bookmark (reviewing an old one doesn't move it).
@@ -68,9 +72,10 @@ export function Reader() {
   useLayoutEffect(() => {
     const el = scroller.current
     if (stage !== 'ready' || !el) return
-    const at = current && c.pos ? el.querySelector<HTMLElement>(`[data-i="${c.pos}"]`) : null
+    // The saved block, or (in Skim, where it may be hidden) the next one shown.
+    const at = current && c.pos ? [...el.querySelectorAll<HTMLElement>('[data-i]')].find((x) => Number(x.dataset.i) >= c.pos!) : undefined
     if (at) el.scrollTop = at.offsetTop - 8; else el.scrollTop = 0
-  }, [stage, blocks])
+  }, [stage, blocks, mode])
 
   // Remember the spot as you read (the first block on screen, and its printed page).
   useEffect(() => {
@@ -90,7 +95,7 @@ export function Reader() {
     }
     el.addEventListener('scroll', onScroll, { passive: true })
     return () => { el.removeEventListener('scroll', onScroll); clearTimeout(t) }
-  }, [stage, blocks, current])
+  }, [stage, blocks, current, mode])
 
   const download = async () => {
     setStage('download'); setProg(0); setErr('')
@@ -116,6 +121,10 @@ export function Reader() {
         <article class="reader" style={{ fontSize: `${size}px` }} aria-label={`Chapter ${ch}: ${o.chapters[ch - 1][0]}`}>
           <p class="muted small">Chapter {ch} · p. {o.chapters[ch - 1][1]}{ch <= done ? ' · done' : ''}</p>
           <h1 class="reader-h1">{o.chapters[ch - 1][0]}</h1>
+          {stage === 'ready' && <>
+            <Seg label="Reading mode" value={mode} onChange={setMode} options={[['skim', 'Skim'], ['full', 'Full text']]} />
+            <p class="muted small">{mode === 'skim' ? 'Skim: headings, key terms, definitions and the chapter summary. Enough for the open-book final (60% to pass, 2 tries).' : 'Every paragraph. Skim is enough for the final; use Full text when a topic keeps tripping you up.'}</p>
+          </>}
 
           {stage === 'check' && <p class="muted"><Spinner /> Opening…</p>}
           {stage === 'need' && (
@@ -141,7 +150,7 @@ export function Reader() {
               <a class="link small" href={`${o.url}#page=${o.chapters[ch - 1][1] + o.offset}`} target="_blank" rel="noopener">Open the PDF instead</a>
             </div>
           )}
-          {stage === 'ready' && <Blocks blocks={blocks} onPage={(p) => open({ kind: 'page', arg: String(p) })} />}
+          {stage === 'ready' && <Blocks blocks={blocks} keep={mode === 'skim' ? skimKeep(blocks) : undefined} onPage={(p) => open({ kind: 'page', arg: String(p) })} />}
 
           {stage === 'ready' && (
             <footer class="reader-end stack">
@@ -171,16 +180,18 @@ function runs(rs: Run[]): ComponentChildren {
 }
 
 /** The chapter's blocks; consecutive list items become one list. Each top block carries its index for the bookmark. */
-function Blocks({ blocks, onPage }: { blocks: Block[]; onPage: (p: number) => void }) {
+function Blocks({ blocks, keep, onPage }: { blocks: Block[]; keep?: boolean[]; onPage: (p: number) => void }) {
   const out: ComponentChildren[] = []
   for (let i = 0; i < blocks.length; i++) {
     const b = blocks[i]
+    if (keep && !keep[i]) continue
     if (b.k === 'li') {
       const items: { b: Block & { k: 'li' }; i: number }[] = []
-      while (i < blocks.length && blocks[i].k === 'li') { items.push({ b: blocks[i] as Block & { k: 'li' }, i }); i++ }
+      while (i < blocks.length && blocks[i].k === 'li') { if (!keep || keep[i]) items.push({ b: blocks[i] as Block & { k: 'li' }, i }); i++ }
       i--
+      if (!items.length) continue
       const Tag = items[0].b.num ? 'ol' : 'ul'
-      out.push(<Tag class={items[0].b.num ? 'numbered' : undefined}>{items.map((x) => <li data-i={x.i}>{runs(x.b.runs)}</li>)}</Tag>)
+      out.push(<Tag class={items[0].b.num ? 'numbered' : undefined}>{items.map((x) => <li data-i={x.i}>{runs(keep ? skimRuns(x.b.runs) : x.b.runs)}</li>)}</Tag>)
       continue
     }
     if (b.k === 'page') {
@@ -191,7 +202,8 @@ function Blocks({ blocks, onPage }: { blocks: Block[]; onPage: (p: number) => vo
         </div>,
       )
     } else if (b.k === 'h') out.push(<h2 data-i={i}>{b.text}</h2>)
-    else if (b.k === 'p') out.push(<p data-i={i}>{runs(b.runs)}</p>)
+    else if (b.k === 'p' && isBookQuiz(b)) out.push(<p class="optional" data-i={i}><span class="chip plain">Optional</span> {runs(b.runs)} Not required: skip it.</p>)
+    else if (b.k === 'p') out.push(<p data-i={i}>{runs(keep ? skimRuns(b.runs) : b.runs)}</p>)
     else if (b.k === 'def') out.push(<aside class="def" data-i={i}><b>{b.term}</b> {runs(b.runs)}</aside>)
     else if (b.k === 'terms') out.push(<div class="terms" data-i={i}>{b.list.map((t) => <span>{t}</span>)}</div>)
   }
