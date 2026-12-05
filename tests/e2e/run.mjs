@@ -204,8 +204,7 @@ await test('textbook: download once, read as phone text, see a page as printed, 
   await p.getByRole('button', { name: 'Quiz me on chapter 1' }).click()
   await p.getByText(/Chapter 1 quiz · 1 of \d/i).waitFor()
   await p.getByRole('button', { name: 'Close' }).click()
-  await p.getByText('1/182').waitFor()
-  expect((await text(p)).includes('1/182'), 'finishing the chapter counts it')
+  await p.getByText('Agency: authority to represent others').waitFor() // Today: next up is chapter 2
   noErrors(p)
 })
 
@@ -492,7 +491,6 @@ await test('backup: export, then restore on a fresh phone', async () => {
   await q.goto(BASE + '#/settings/backup')
   q.on('dialog', (d) => d.accept())
   await q.getByLabel('Import a backup').setInputFiles(path)
-  await q.goto(BASE)
   await q.getByText('Agency: authority to represent others').waitFor()
   noErrors(q)
 })

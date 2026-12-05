@@ -4,8 +4,8 @@ import { COURSES, type CourseId, type CourseRec, type PlanVersion, type SessionR
 import { chapterCount, chaptersDone, position } from './chapters'
 import { CHAPTER_TOPICS } from './picks'
 import { TOPICS } from './content'
-import { courseworkMin, variance, type State } from './plan'
-import type { Day } from './days'
+import { courseworkMin, plannedThrough, totalMinutes, type State } from './plan'
+import { addDays, type Day } from './days'
 
 /** The exam topics a chapter's quiz covers (empty: no quiz for that chapter yet). */
 export const chapterTopics = (course: CourseId, ch: number): string[] =>
@@ -47,15 +47,19 @@ export function current(s: Pick<State, 'courses' | 'logs' | 'facts'>): { course:
 }
 
 export interface Status { ahead: number; text: string }
-/** On track, or chapters ahead / behind the locked plan (during the coursework). */
+/**
+ * On track, or chapters ahead / behind the locked plan (during the coursework): behind when you
+ * haven't reached where the plan had you by last night; ahead once you pass where it has you by tonight.
+ */
 export function status(s: State, plan: PlanVersion | undefined, today: Day): Status | undefined {
   if (!plan) return undefined
   const courseMin = s.facts['course.hours'].value * 60
-  const doneMin = courseworkMin(s)
-  if (doneMin >= courseMin * COURSES.length) return undefined
-  const v = variance(plan, s.logs, today)
-  const planned = Math.min(courseMin * COURSES.length, Math.max(0, doneMin - v.minutes))
-  const ahead = chaptersAt(s.courses, doneMin, courseMin) - chaptersAt(s.courses, planned, courseMin)
+  if (courseworkMin(s) >= courseMin * COURSES.length) return undefined
+  const at = (m: number) => chaptersAt(s.courses, m, courseMin)
+  const done = at(totalMinutes(s.logs))
+  const lastNight = at(plannedThrough(plan, addDays(today, -1)))
+  const tonight = at(plannedThrough(plan, today))
+  const ahead = done < lastNight ? done - lastNight : done > tonight ? done - tonight : 0
   const n = Math.abs(ahead)
   return { ahead, text: !ahead ? 'On track' : `${n} chapter${n === 1 ? '' : 's'} ${ahead > 0 ? 'ahead' : 'behind'}` }
 }
