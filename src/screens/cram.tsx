@@ -17,7 +17,7 @@ export function Cram() {
   return (
     <main class="main cram">
       <div class="between noprint">
-        <button class="iconbtn ring press" aria-label="Back" onClick={() => go('progress', undefined, true)}><Icon.back /></button>
+        <button class="iconbtn ring press" aria-label="Back" onClick={() => go('path', undefined, true)}><Icon.back /></button>
         <button class="btn btn-quiet btn-sm press" onClick={() => print()}><Icon.download />Print or save PDF</button>
       </div>
       <div>

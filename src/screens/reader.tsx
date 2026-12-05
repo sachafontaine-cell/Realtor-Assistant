@@ -9,7 +9,8 @@ import { chaptersDone, bookSpot } from '../lib/chapters'
 import { OUTLINES } from '../lib/outlines'
 import { COURSES, type CourseId } from '../lib/model'
 import { isBookQuiz, picksMatch, skimView, type Block, type Run } from '../lib/reflow'
-import { CHAPTER_TOPICS, SKIM_PICKS } from '../lib/picks'
+import { SKIM_PICKS } from '../lib/picks'
+import { chapterTopics } from '../lib/progress'
 import { startChapterQuiz } from '../lib/session'
 import { TOPICS } from '../lib/content'
 import { bullets } from './topic'
@@ -114,12 +115,12 @@ export function Reader() {
   // The app's exam notes for the topics this chapter covers (written from DRE's exam outline).
   const notes = TOPICS.filter((t) => t.book?.[0] === id && t.book[1] === ch && !t.id.startsWith('math.'))
   // The chapter quiz: questions on the exam topics this chapter covers.
-  const quizTopics = CHAPTER_TOPICS[key0] ?? notes.map((t) => t.id)
+  const quizTopics = chapterTopics(id, ch)
   const [quizBusy, setQuizBusy] = useState(false)
   const [quizNote, setQuizNote] = useState('')
   const quiz = async () => {
     setQuizBusy(true); setQuizNote('')
-    const ok = await startChapterQuiz(`Chapter ${ch} quiz`, quizTopics)
+    const ok = await startChapterQuiz(`Chapter ${ch} quiz`, quizTopics, 8, key0)
     setQuizBusy(false)
     if (ok) go('session'); else setQuizNote('No questions for this chapter yet. Add an AI key in Settings and they’ll be written for you.')
   }

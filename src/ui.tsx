@@ -74,14 +74,6 @@ export function Seg<T extends string | number>({ options, value, onChange, label
 
 export function Spinner() { return <span class="spinner" aria-hidden="true" /> }
 
-/** A small status chip for "ahead / on track / behind". */
-export function Pace({ days }: { days: number }) {
-  if (Math.abs(days) < 0.5) return <span class="chip ok"><Icon.check />On track</span>
-  const n = Math.abs(days)
-  const t = `${n} study day${n === 1 ? '' : 's'}`
-  return days > 0 ? <span class="chip ok">{t} ahead</span> : <span class={`chip ${days <= -2 ? 'red' : 'gold'}`}>{t} behind</span>
-}
-
 /** − value + buttons. */
 export function Stepper({ value, label, onChange, min = 0, max = 100, step = 1, fmt = String }: { value: number; label: string; onChange: (v: number) => void; min?: number; max?: number; step?: number; fmt?: (v: number) => string }) {
   return (

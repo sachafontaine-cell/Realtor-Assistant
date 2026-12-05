@@ -159,6 +159,8 @@ export interface SessionRec {
   at: number
   end?: number
   kind: 'daily' | 'mock' | 'practice'
+  /** A chapter quiz: the chapter ("principles.4"). */
+  chapter?: string
   studyMin: number
   review?: { n: number; correct: number }
   quiz?: { n: number; correct: number }

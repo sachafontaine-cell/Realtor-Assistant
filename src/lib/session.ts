@@ -1,5 +1,5 @@
-// Today's session, built from the locked plan (never changing it), in the brief's order:
-// due weak-topic review → today's reading (chapter targets) → weighted quiz → math warm-up → recap.
+// The daily quiz: due weak-topic review → weighted quiz → math warm-up → recap (reading lives on Today).
+// Chapter quizzes and mock exams use the same runner.
 // While you study, the AI (if a key is set) writes fresh questions for topics that ran short.
 import { attempts, bank, saveQuestions, saveSession, settings, today } from './data'
 import { createStore, uid } from './store'
@@ -75,9 +75,10 @@ export function startDaily(track?: Track) {
   const s = seed()
   const review = selectReview({ bank: bank(), attempts: list, weak, today: day, seed: s })
   const preview = selectQuiz({ bank: bank(), attempts: list, weak, cats: categoryMastery(list), today: day, track, n: settings.get().quizSize, seed: s, exclude: new Set(review.questions.map((q) => q.id)) })
-  const steps: Step[] = [...(review.questions.length ? (['review'] as const) : []), 'study', 'quiz', 'math', 'recap']
+  const steps: Step[] = [...(review.questions.length ? (['review'] as const) : []), 'quiz', 'math', 'recap']
   const rec: SessionRec = { id: uid(), day, at: Date.now(), kind: 'daily', studyMin: 0 }
   live.set({ id: rec.id, kind: 'daily', steps, step: steps[0], at: rec.at, track, review: review.questions, quiz: [], math: [], weakBefore: activeWeak(weak).map((w) => w.topic), rec })
+  if (steps[0] === 'quiz') buildQuiz()
   const short = [...new Set([...review.short, ...preview.short])]
   void topUp((short.length ? short : thinnest(track)).slice(0, 4))
 }
@@ -139,7 +140,7 @@ export function startMock(n = settings.get().mockSize) {
 }
 
 /** A quiz on a chapter just read: up to `n` questions on its exam topics (more are written first if the bank is thin). */
-export async function startChapterQuiz(title: string, topics: string[], n = 8): Promise<boolean> {
+export async function startChapterQuiz(title: string, topics: string[], n = 8, chapter?: string): Promise<boolean> {
   const words = topics.filter((t) => !t.startsWith('math.'))
   const sums = topics.filter((t) => t.startsWith('math.'))
   const pick = () => [...bank().filter((q) => words.includes(q.topic)), ...sums.flatMap((t, i) => mathFor(t, seed() + i, 2))]
@@ -147,7 +148,7 @@ export async function startChapterQuiz(title: string, topics: string[], n = 8): 
   if (pool.length < 5 && words.length && settings.get().apiKey) { await topUp(words.slice(0, 4), 8); pool = pick() }
   if (!pool.length) return false
   const day = today.get()
-  const rec: SessionRec = { id: uid(), day, at: Date.now(), kind: 'practice', studyMin: 0 }
+  const rec: SessionRec = { id: uid(), day, at: Date.now(), kind: 'practice', studyMin: 0, ...(chapter ? { chapter } : {}) }
   const weakBefore = activeWeak(weakTopics(attempts.get(), day)).map((w) => w.topic)
   live.set({ id: rec.id, kind: 'practice', steps: ['quiz', 'recap'], step: 'quiz', at: rec.at, review: [], quiz: [...pool].sort(() => Math.random() - 0.5).slice(0, n), math: [], weakBefore, rec, topic: topics[0], title })
   return true

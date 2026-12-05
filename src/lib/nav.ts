@@ -1,16 +1,16 @@
-// Screens are hash routes (#/, #/session, #/plan[/courses|/licensing], #/progress, #/settings,
+// Screens are hash routes (#/ (Today), #/path, #/session, #/settings,
 // #/start), with an optional section (#/settings/key) to scroll to. Sheets are overlays on top; Android's back
 // button closes the top sheet first (each one adds a history step), then goes back a screen.
 import { createStore } from './store'
 
-export type Screen = 'home' | 'session' | 'plan' | 'progress' | 'settings' | 'start' | 'cram' | 'read' | 'listen'
+export type Screen = 'home' | 'session' | 'path' | 'settings' | 'start' | 'cram' | 'read' | 'listen'
 export interface Route { name: Screen; section?: string }
 
 export function parse(hash: string): Route {
   const [name, section] = hash.replace(/^#\/?/, '').split('/')
-  // Licensing now lives in Plan (old links still work).
-  if (name === 'licensing') return { name: 'plan', section: 'licensing' }
-  const n = (['session', 'plan', 'progress', 'settings', 'start', 'cram', 'read', 'listen'] as const).find((x) => x === name)
+  // Plan, Progress and Licensing now live in Path (old links still work).
+  if (name === 'licensing' || name === 'plan' || name === 'progress') return { name: 'path' }
+  const n = (['session', 'path', 'settings', 'start', 'cram', 'read', 'listen'] as const).find((x) => x === name)
   return { name: n ?? 'home', section: section || undefined }
 }
 

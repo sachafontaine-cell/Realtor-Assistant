@@ -1,112 +1,112 @@
-// Home answers three things at a glance: what to do today, where you stand, and when the exam
-// lands at your real pace. The start button stays pinned at the bottom, in thumb reach.
-import { diffDays, fmtDay, fmtMin, fmtShift, hrs } from '../lib/days'
-import { courseworkMin } from '../lib/plan'
-import { pct, useStudy } from '../lib/live'
-import { activeWeak, dueWeak } from '../lib/mastery'
+// Today: one job — what to do next. The next chapter to read (and today's goal), the quiz on the
+// chapter you just finished, a course final when it's open, your state exam readiness and date.
+import { useState } from 'preact/hooks'
+import { diffDays, fmtDay, fmtShort } from '../lib/days'
+import { useStudy } from '../lib/live'
+import { dueWeak } from '../lib/mastery'
 import { live } from '../lib/session'
-import { reviewDue, WeeklyReview } from './progress'
 import { nextStep, steps } from '../lib/admin'
 import { go, open, overlays } from '../lib/nav'
-import { profile } from '../lib/data'
-import { COURSES, trackName } from '../lib/model'
-import { whySetBy } from '../lib/schedule'
-import { Fleur, Icon, Pace } from '../ui'
-import { BookRow, ChapterSheet } from './log'
-import { chapterCount, chaptersDone, targets, targetText } from '../lib/chapters'
+import { profile, sessions, setChaptersDone } from '../lib/data'
+import { COURSES } from '../lib/model'
+import { Fleur, Icon, Spinner } from '../ui'
+import { ListenButton } from './log'
+import { bookSpot, chapterTitles, chaptersDone, targets } from '../lib/chapters'
+import { chapterScores, chapterTopics, current, status } from '../lib/progress'
+import { CourseSheet, quizChapter, Readiness, reviewDue, StatusChip, WeeklyReview } from './path'
+import { openReader } from './reader'
 
 export function Home() {
-  const { state, today, proj, plan, v, todayCap, blocks, odds, weak } = useStudy()
+  const s = useStudy()
+  const { state, today, proj, plan, blocks, weak } = s
   const session = live.use()
-  const exam = odds[0].l
   const lastReview = profile.use().lastReview
+  const scores = chapterScores(sessions.use())
   overlays.use()
-  const need = state.facts['course.hours'].value * 60 * COURSES.length
-  const cw = courseworkMin(state)
-  const doneToday = v?.doneToday ?? 0
-  const target = Math.max(todayCap, doneToday)
-  const next = nextStep(steps(state.admin, state.courses, proj.ok ? proj : undefined))
-  const studyLeft = blocks.some((b) => b.track !== 'final')
-  const examShift = proj.ok && plan?.milestones.exam ? diffDays(plan.milestones.exam, proj.exam) : 0
-  const due = dueWeak(weak, today).length
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
   const courseMin = state.facts['course.hours'].value * 60
-  const tgts = targets(blocks, state.courses, state.logs, courseMin)
-  const chDone = COURSES.reduce((a, c) => a + chaptersDone(state.logs, state.courses[c.id], courseMin), 0)
-  const chAll = COURSES.reduce((a, c) => a + chapterCount(state.courses[c.id]), 0)
-  const active = activeWeak(weak).length
-  const inSession = session && session.kind === 'daily' && session.step !== 'recap' && session.rec.day === today
-  const start = () => { const l = live.get(); if (l && (l.kind !== 'daily' || l.step === 'recap' || l.rec.day !== today)) live.set(null); go('session') }
+  const cur = current(state)
+  const c = cur ? state.courses[cur.course] : undefined
+  const name = cur ? COURSES.find((x) => x.id === cur.course)!.short : ''
+  const titles = c ? chapterTitles(c) : undefined
+  const spot = c && cur ? bookSpot(c, cur.done) : undefined
+  const st = status(state, plan, today)
+  // Today's goal: the chapter to reach by tonight in the course you're on.
+  const t = cur ? targets(blocks, state.courses, state.logs, courseMin).find((x) => x.course === cur.course) : undefined
+  const reach = t ? Math.floor(t.to + 1e-6) : 0
+  const goal = !cur ? '' : t ? (reach > t.done ? `Today’s goal: ${reach - t.done > 1 ? `ch ${t.done + 1}–${reach}` : `ch ${reach}`}` : `Today’s goal: part of ch ${t.done + 1}`) : blocks.some((b) => b.track !== 'final') ? 'Today’s goal: done ✓' : 'No reading planned today: reading ahead brings your exam date in.'
+  // The quiz on the latest chapter you finished (until you've taken it).
+  const last = (() => {
+    for (const x of [...COURSES].reverse()) {
+      const r = state.courses[x.id]
+      const d = chaptersDone(state.logs, r, courseMin)
+      if (d > 0 && r.final !== 'passed') return { course: x.id, ch: d, title: chapterTitles(r)?.[d - 1] }
+    }
+    return undefined
+  })()
+  const quizDue = last && !scores[`${last.course}.${last.ch}`] && chapterTopics(last.course, last.ch).length > 0
+  const quiz = async () => { if (!last) return; setBusy(true); setNote(''); const ok = await quizChapter(last.course, last.ch); setBusy(false); if (!ok) setNote('No questions for this chapter yet. Add an AI key in Settings and they’ll be written for you.') }
+  // A course final that's open (or planned for today) and not yet passed.
+  const finalDue = proj.ok ? COURSES.find((x) => state.courses[x.id].final !== 'passed' && proj.eligible[x.id] <= today && (proj.finals[x.id] ?? '9') <= today) : undefined
+  const next = nextStep(steps(state.admin, state.courses, proj.ok ? proj : undefined))
+  const due = dueWeak(weak, today).length
+  const inQuiz = session && session.kind === 'daily' && session.step !== 'recap' && session.rec.day === today
+  const daily = () => { const l = live.get(); if (l && (l.kind !== 'daily' || l.step === 'recap' || l.rec.day !== today)) live.set(null); go('session') }
 
   return (
     <main class="main">
       <div class="between">
-        <div class="brand"><Fleur size={24} /><h1 class="h1">AI-Realtor</h1></div>
-        {plan && <span class="chip plain">Day {diffDays(plan.startDay, today) + 1}</span>}
+        <div class="brand"><Fleur size={24} /><h1 class="h1">Today</h1></div>
+        <span class="muted small">{fmtDay(today)}{plan ? ` · day ${diffDays(plan.startDay, today) + 1}` : ''}</span>
       </div>
 
-      <section class="card today" aria-label="Today">
-        <div class="between">
-          <span class="label">Today · {fmtDay(today)}</span>
-          <span class="muted small num">{doneToday ? `${hrs(doneToday)} of ${hrs(target)} h done` : `about ${hrs(target)} h`}</span>
-        </div>
-        <div class="bar" aria-hidden="true"><span style={{ width: `${target ? Math.min(100, (doneToday / target) * 100) : 0}%` }} /></div>
-        {blocks.length ? blocks.map((b) => {
-          const t = b.track !== 'final' && b.track !== 'prep' ? tgts.find((x) => x.course === b.track) : undefined
-          return (
-            <div class={`block${b.track === 'final' ? ' final' : ''}`}>
-              <span class="dot" />
-              <span class="grow">{b.track === 'final' ? <b>{trackName(b.course!)} final exam</b> : <><b>{trackName(b.track)}</b>{t && <><br /><span class="small">{targetText(t, state.courses[t.course])}</span><BookRow id={t.course} save={false} /></>}{b.track === 'prep' && <><br /><span class="small">Quiz, math and weak topics</span></>}</>}</span>
-              <span class="muted small num">~{fmtMin(b.minutes)}</span>
-            </div>
-          )
-        }) : <p>{doneToday ? 'Done for today. Extra time moves your dates in.' : todayCap ? 'Nothing left to study: you’re ready.' : 'Rest day. Study anyway and your dates move in.'}</p>}
-        {due > 0 && <p class="muted small">Starts with {due} weak topic{due === 1 ? '' : 's'} to review.</p>}
+      {cur && c ? (
+        <section class="card today" aria-label="Next up">
+          <div class="between"><span class="label">Next up · {name} · ch {cur.done + 1} of {cur.n}</span>{st && <StatusChip ahead={st.ahead} text={st.text} />}</div>
+          <b class="next-title">{titles?.[cur.done] ?? `Chapter ${cur.done + 1}`}</b>
+          <span class="muted small">{goal}</span>
+          <div class="row">
+            {spot && <button class="btn btn-primary grow press" aria-label={`Read the ${name} textbook from page ${spot.page}`} onClick={() => openReader(cur.course, spot.ch)}><Icon.book />{spot.why === 'your bookmark' ? 'Continue' : 'Read'} · p. {spot.page}</button>}
+            {cur.course === 'principles' && <ListenButton ch={cur.done + 1} big />}
+          </div>
+          <button class="link small press" style={{ alignSelf: 'flex-start' }} aria-label={`Mark ${name} chapter ${cur.done + 1} done`} onClick={() => setChaptersDone(cur.course, cur.done + 1)}><Icon.check />Finished ch {cur.done + 1}</button>
+        </section>
+      ) : (
+        <section class="card today" aria-label="Next up"><span class="label">Coursework</span><b>All chapters done.</b><span class="muted small">Now: the daily quiz and mock exams until readiness reaches {state.settings.readyTarget}%.</span></section>
+      )}
+
+      {quizDue && last && (
+        <button class="banner press" disabled={busy} onClick={quiz} aria-label={`Quiz me on chapter ${last.ch}`}>
+          {busy ? <Spinner /> : <Icon.check />}<span class="grow"><b>Quiz me on ch {last.ch}</b><br /><span class="muted small">{last.title ? `${last.title} · ` : ''}8 questions · ~5 min</span></span><Icon.chev />
+        </button>
+      )}
+      {note && <p class="muted small" role="status">{note}</p>}
+
+      {finalDue && (
+        <button class="banner press" onClick={() => open({ kind: 'course', arg: finalDue.id })}><span style={{ fontSize: 20 }}>🏁</span><span class="grow"><b>{finalDue.short} final is open</b><br /><span class="muted small">Take it on Easy2Pass (open book, 60% to pass), then record it here.</span></span><Icon.chev /></button>
+      )}
+
+      <section class="card card-pad stack" aria-label="State exam">
+        <button class="press" style={{ textAlign: 'left' }} onClick={() => go('path')} aria-label="State exam readiness"><Readiness compact /></button>
+        {proj.ok && <span class="small">State exam: <b>{fmtShort(proj.exam)}</b> <span class="muted">· in {diffDays(today, proj.exam)} days{state.admin.booked?.status === 'done' ? ' · booked' : ''}</span></span>}
       </section>
 
-      <div class="tiles">
-        <button class="tile press" onClick={() => go('plan', 'courses')} aria-label={`Coursework ${chDone} of ${chAll} chapters`}>
-          <span class="tl">Chapters</span><b class="num">{chDone}<small>/{chAll}</small></b>
-          <div class="bar"><span style={{ width: `${Math.min(100, (cw / need) * 100)}%` }} /></div>
-        </button>
-        <button class="tile press" onClick={() => go('plan')} aria-label="Plan pace">
-          <span class="tl">Pace</span>{v ? <Pace days={v.days} /> : <b>–</b>}
-          {v && Math.abs(v.minutes) >= 15 && <span class="ts">{fmtMin(v.minutes)} {v.minutes > 0 ? 'ahead' : 'behind'}{v.minutes < 0 && proj.ok && examShift <= 0 ? '; exam date not affected' : ''}</span>}
-        </button>
-        <button class="tile press" onClick={() => go('progress')} aria-label="State exam odds">
-          <span class="tl">Exam odds</span>
-          {exam.status === 'ok' ? <><b class="num">{pct(exam.p)}</b><span class="ts">expected {pct(exam.expected)}</span></> : <><b class="num">–</b><span class="ts">{Math.max(0, exam.need - exam.have)} more answers</span></>}
-        </button>
-        <button class="tile press" onClick={() => go('progress')} aria-label="Weak topics">
-          <span class="tl">Weak topics</span><b class="num">{active}</b><span class="ts">{due ? `${due} due today` : active ? 'none due today' : 'none yet'}</span>
-        </button>
-      </div>
-
-      {proj.ok ? (
-        <section class="card hero" aria-label="State exam">
-          <div class="between"><span class="label">State exam · projected</span>{plan && <span class={`chip ${examShift > 0 ? 'gold' : 'ok'}`}>{examShift ? `${fmtShift(examShift)} vs plan` : 'As planned'}</span>}</div>
-          <div class="big-date">{fmtDay(proj.exam)}</div>
-          <p class="muted small">In {diffDays(today, proj.exam)} days · {whySetBy(proj)}</p>
-        </section>
-      ) : <p class="err" role="alert">{proj.why}</p>}
+      <button class="btn btn-secondary press" onClick={daily}>{inQuiz ? 'Continue the daily quiz' : 'Daily quiz'}<span class="muted small" style={{ fontWeight: 500 }}>&nbsp;· {due ? `${due} weak topic${due === 1 ? '' : 's'} + mixed` : 'mixed questions'} · ~15 min</span></button>
 
       {proj.ok && diffDays(today, proj.exam) <= 10 && (
         <button class="banner press" onClick={() => go('cram')}><Icon.plan /><span class="grow"><b>Exam in {diffDays(today, proj.exam)} days: open your cram sheet</b><br /><span class="muted small">Weak topics, numbers, formulas, memory aids.</span></span><Icon.chev /></button>
       )}
       {plan && reviewDue(lastReview, plan.startDay, today) && (
-        <button class="banner press" onClick={() => open({ kind: 'review' })}><Icon.chart /><span class="grow"><b>Weekly review is due</b><br /><span class="muted small">Optional · 2 minutes: pace, catch-up, readiness.</span></span><Icon.chev /></button>
+        <button class="banner quiet press" onClick={() => open({ kind: 'review' })}><Icon.chart /><span class="grow"><b>Weekly review</b><br /><span class="muted small">Optional · 2 minutes</span></span><Icon.chev /></button>
       )}
-      {next && (
-        <button class="banner quiet press" onClick={() => go('plan', 'licensing')} aria-label={`Next step: ${next.step.title}`}>
-          <Icon.badge /><span class="grow"><span class="muted small">Next licensing step</span><br /><b>{next.step.title}</b></span><Icon.chev />
+      {next?.ready && next.step.id !== 'courses' && next.step.id !== 'certs' && (
+        <button class="banner quiet press" onClick={() => go('path')} aria-label={`Next step: ${next.step.title}`}>
+          <Icon.badge /><span class="grow"><span class="muted small">Licensing step, now</span><br /><b>{next.step.title}</b></span><Icon.chev />
         </button>
       )}
-
-      <div class="dock-sticky">
-        <button class="btn btn-primary btn-big press" onClick={start}>{inSession ? 'Continue today’s session' : doneToday && !studyLeft ? 'Study more' : doneToday ? 'Continue today’s session' : 'Start today’s session'}</button>
-        <button class="link press" style={{ alignSelf: 'center' }} onClick={() => open({ kind: 'log' })}><Icon.check />Mark chapters done</button>
-      </div>
-      {overlays.get().some((o) => o.kind === 'log') && <ChapterSheet />}
       {overlays.get().some((o) => o.kind === 'review') && <WeeklyReview />}
+      {overlays.get().filter((o) => o.kind === 'course').map((o) => <CourseSheet id={o.arg as typeof COURSES[number]['id']} />)}
     </main>
   )
 }

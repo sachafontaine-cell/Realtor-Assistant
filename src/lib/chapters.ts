@@ -33,7 +33,7 @@ export function minutesThrough(c: CourseRec, k: number, courseMin: number): numb
 const minutesFor = (logs: LogRec[], id: CourseId) => logs.filter((l) => l.track === id).reduce((s, l) => s + l.minutes, 0)
 
 /** Where `minutes` of work lands, in chapters (2.5 = halfway through chapter 3). */
-function position(c: CourseRec, minutes: number, courseMin: number): number {
+export function position(c: CourseRec, minutes: number, courseMin: number): number {
   const w = chapterWeights(c)
   let left = minutes / courseMin
   for (let i = 0; i < w.length; i++) {

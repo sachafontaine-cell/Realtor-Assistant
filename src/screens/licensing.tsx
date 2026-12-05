@@ -1,5 +1,5 @@
-// Licensing (a section of Plan): each step, what it waits on, its planned date and the exact
-// next action; then the rules the plan relies on, each with its source and last-checked date.
+// Licensing sheets (opened from Path): a step, what it waits on, its planned date and the exact
+// next action; and the rules the dates rely on, each with its source and last-checked date.
 import { useState } from 'preact/hooks'
 import { setAdmin, setCourse, setFact } from '../lib/data'
 import { fmtShort, type Day } from '../lib/days'
@@ -12,34 +12,14 @@ import { Icon, Sheet, Stepper } from '../ui'
 
 const unitText = (f: Fact) => (f.unit === '%' ? `${f.value}%` : `${f.value} ${f.value === 1 ? f.unit.replace(/s$/, '') : f.unit}`)
 
-/** The Licensing section of Plan: the steps in order, then the rules (folded away). */
-export function LicensingBody() {
-  const { state, proj } = useLive()
-  overlays.use()
+/** The licensing and provider rules the dates rely on, each with its source (folded away). */
+export function Rules() {
+  const { state } = useLive()
   const [rules, setRules] = useState(false)
-  const list = steps(state.admin, state.courses, proj.ok ? proj : undefined)
   const facts = Object.values(state.facts)
   const unchecked = facts.filter((f) => !f.verifiedOn).length
-  const stepArg = isOpen('step')?.arg as AdminId | undefined
-  const factArg = isOpen('fact')?.arg as FactKey | undefined
-  const done = list.filter((s) => s.done).length
   return (
-    <>
-      <section class="section" aria-label="Steps">
-        <div class="between"><span class="label">Steps</span><span class="muted small">{done} of {list.length} done</span></div>
-        <div class="setgroup steps">
-          {list.map((s) => (
-            <button class={`step press${s.done ? ' done' : s.ready ? ' ready' : ''}`} onClick={() => open({ kind: 'step', arg: s.step.id })} aria-label={`${s.step.title}: ${s.done ? 'done' : s.ready ? 'to do now' : 'waiting'}`}>
-              <span class="mark">{s.done && <Icon.check />}</span>
-              <b class="title">{s.step.title}{s.step.effort && !s.done && <> <span class="chip ok effort">{s.step.effort}</span></>}</b>
-              <span class="when num">{s.done ? (s.on ? fmtShort(s.on) : 'Done') : s.ready ? 'Now' : s.planned ? fmtShort(s.planned) : ''}</span>
-              {s.ready && <span class="act">{s.step.action}</span>}
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <section class="section" aria-label="Rules this plan uses">
+    <section class="section" aria-label="Rules this plan uses">
         <button class="setrow press rulesrow" aria-expanded={rules} onClick={() => setRules(!rules)}>
           <span class="grow"><b>Rules this plan uses</b><br /><span class="muted small">{facts.length} rules · {unchecked ? `${unchecked} estimates to check` : 'all checked'}</span></span>
           <span style={{ transform: rules ? 'rotate(90deg)' : undefined, display: 'flex' }}><Icon.chev /></span>
@@ -56,14 +36,10 @@ export function LicensingBody() {
           <p class="setnote">Official DRE sources win over provider pages and estimates. Change a rule and your dates move with it.</p>
         </>}
       </section>
-
-      {stepArg && <StepSheet s={list.find((x) => x.step.id === stepArg)!} />}
-      {factArg && <FactSheet f={state.facts[factArg]} />}
-    </>
   )
 }
 
-function StepSheet({ s }: { s: StepState }) {
+export function StepSheet({ s }: { s: StepState }) {
   const { state, today } = useLive()
   const [on, setOn] = useState<Day>(s.on ?? today)
   const id = s.step.id
@@ -91,7 +67,7 @@ function StepSheet({ s }: { s: StepState }) {
         </div>
       )}
       {id === 'courses' || id === 'certs' ? (
-        <button class="btn btn-primary press" onClick={() => go('plan', 'courses', true)}>Update the courses</button>
+        <button class="btn btn-primary press" onClick={() => { close(); go('path', undefined, true) }}>Update the courses</button>
       ) : s.done ? (
         <div class="row">
           <span class="chip ok grow"><Icon.check />{isBooking ? 'Exam on' : 'Done'} {s.on ? fmtShort(s.on) : ''}</span>
@@ -109,7 +85,7 @@ function StepSheet({ s }: { s: StepState }) {
   )
 }
 
-function FactSheet({ f }: { f: Fact }) {
+export function FactSheet({ f }: { f: Fact }) {
   const { today } = useLive()
   const [value, setValue] = useState(f.value)
   const step = f.unit === 'hours' ? 0.5 : 1
